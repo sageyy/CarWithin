@@ -165,8 +165,8 @@ final class CfmotoOutput {
             self.bitrate = profile.bitrate
             self.connection = PxcConnection(localIP: localAddress, targetIP: targetAddress,
                                             phone: phone, dashboard: profile.label, log: onLog,
-                                            onControlEvent: { command, identifier, payload in
-                                                onKeyEvent(command, identifier, payload)
+                                            onControlEvent: { request in
+                                                onKeyEvent(request.command, request.identifier, request.payload)
                                             })
             self.onState = onState
             self.onLog = onLog
