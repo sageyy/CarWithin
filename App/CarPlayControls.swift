@@ -5,6 +5,7 @@ enum CarPlayControl: String, CaseIterable {
     case home, back, select, knobPrevious, knobNext
     case previous, playPause, next
     case siri, hookSwitch
+    case volumeUp, volumeDown
 
     var title: String {
         switch self {
@@ -18,6 +19,8 @@ enum CarPlayControl: String, CaseIterable {
         case .next: CWL("下一曲")
         case .siri: "Siri"
         case .hookSwitch: CWL("接听/挂断")
+        case .volumeUp: CWL("音量+")
+        case .volumeDown: CWL("音量-")
         }
     }
 
@@ -33,6 +36,8 @@ enum CarPlayControl: String, CaseIterable {
         case .next: "forward.fill"
         case .siri: "mic.fill"
         case .hookSwitch: "phone.fill"
+        case .volumeUp: "speaker.wave.2.fill"
+        case .volumeDown: "speaker.wave.1.fill"
         }
     }
 }

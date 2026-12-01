@@ -100,6 +100,9 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private let performanceControl = ChoiceMenu(items: BrowserPerformance.allCases.map(\.title))
     private let showTouchesSwitch = UISwitch()
     private let carButtonSwitch = UISwitch()
+    private var handlebarLearning: HandlebarKeyID?
+    private var handlebarNotice: String?
+    private let handlebarStatus = StatusLabel()
     private static let customVehicleIconKey = "customVehicleButtonPNG"
     private var customVehicleIcon: Data? { UserDefaults.standard.data(forKey: Self.customVehicleIconKey) }
     private var importingVehicleIcon = false
@@ -791,6 +794,23 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             self.cfmotoReconnectCount += 1
             self.setStatus(CWL("仪表链路中断，正在自动重连…"), tone: .warning)
             self.requestAutoReconnect(reason: "仪表链路中断", delay: 3, needsStop: true)
+        }
+        receiver.onHandlebarExit = { [weak self] in
+            guard let self, self.running else { return }
+            self.log(CWL("手把按键触发退出 CarPlay"))
+            self.userStopped = true
+            self.reconnectGeneration += 1
+            self.autoReconnectWork?.cancel()
+            self.stop()
+        }
+        receiver.onHandlebarKey = { [weak self] event in
+            guard let self, let id = self.handlebarLearning else { return false }
+            HandlebarKeyStore.shared.learn(id, event: event)
+            self.handlebarLearning = nil
+            let signature = HandlebarKeyStore.shared.binding(id).signature?.display ?? ""
+            self.handlebarNotice = CWL("已学习 {1}：{2}", [id.title, signature])
+            self.reloadVisibleSettings()
+            return true
         }
         receiver.onNinebotState = { [weak self] message in
             guard let self, self.running, self.outputMode.ninebotMode != nil else { return }
@@ -2791,7 +2811,11 @@ extension ReceiverViewController {
                         }
                     }) { [unowned self] in self.soundPage() },
                     .control(CWL("驾驶位"), icon: ("steeringwheel", .systemTeal), driveControl),
-                    .page(CWL("车辆"), icon: ("car.fill", .systemTeal)) { [unowned self] in self.vehiclePage() }
+                    .page(CWL("车辆"), icon: ("car.fill", .systemTeal)) { [unowned self] in self.vehiclePage() },
+                    .page(CWL("手把按钮"), icon: ("button.rounded.right", .systemTeal), detail: { [unowned self] in
+                        let count = HandlebarKeyStore.shared.learnedCount
+                        return count == 0 ? CWL("未学习") : CWL("已学习 {1} 个", [String(count)])
+                    }) { [unowned self] in self.handlebarPage() }
                 ]),
                 SettingsSection("电池", [
                     .page("电池与 BMS", icon: ("battery.100", .systemGreen)) { [unowned self] in self.antBMS.settingsPage() }
@@ -2982,6 +3006,82 @@ extension ReceiverViewController {
                 : CWL("打开局域网接收页后可使用 Wi-Fi 伴音。更改在下次启动 CarPlay 时生效。")
             return [SettingsSection(footer: footer, rows)]
         }
+    }
+
+    fileprivate func handlebarPage() -> SettingsPageController {
+        let controller = page(CWL("手把按钮")) { [unowned self] in
+            let store = HandlebarKeyStore.shared
+            self.handlebarStatus.text = self.handlebarNotice
+                ?? self.handlebarLearning.map { CWL("请按下手把{1}…", [$0.title]) }
+                ?? CWL("先点按键下方的“学习”，再按手把上的对应键。映射会在 CarPlay 运行时立即生效。")
+            var rows: [SettingsRow] = [.note(self.handlebarStatus)]
+            for id in HandlebarKeyID.allCases {
+                let binding = store.binding(id)
+                let menu = ChoiceMenu(items: HandlebarKeyAction.allCases.map(\.title))
+                if let index = HandlebarKeyAction.allCases.firstIndex(of: binding.action) {
+                    menu.selectedSegmentIndex = index
+                }
+                menu.accessibilityIdentifier = id.rawValue
+                menu.addTarget(self, action: #selector(handlebarActionChanged(_:)), for: .valueChanged)
+                rows.append(.control(id.title, icon: (id.symbol, .systemTeal), menu))
+
+                let matchSwitch = UISwitch()
+                matchSwitch.isOn = binding.signature?.matchPayload ?? true
+                matchSwitch.isEnabled = binding.signature != nil
+                matchSwitch.accessibilityIdentifier = id.rawValue
+                matchSwitch.addTarget(self, action: #selector(handlebarPayloadMatchChanged(_:)), for: .valueChanged)
+                rows.append(.control(CWL("负载匹配"), matchSwitch))
+
+                if let signature = binding.signature {
+                    rows.append(.action(CWL("重新学习"), detail: { signature.display }) { [unowned self] in
+                        self.beginHandlebarLearning(id)
+                    })
+                    rows.append(.action(CWL("清除此键")) { [unowned self] in
+                        store.clear(id)
+                        self.handlebarNotice = CWL("已清除 {1}", [id.title])
+                        self.reloadVisibleSettings()
+                    })
+                } else {
+                    rows.append(.action(CWL("学习此键")) { [unowned self] in
+                        self.beginHandlebarLearning(id)
+                    })
+                }
+            }
+            return [
+                SettingsSection(CWL("按键映射"), footer: CWL("默认动作不会响应任何命令；学习后才会绑定实车按键。若同一个命令代表多个按键，请保持“负载匹配”开启；若命令载荷每次都变化，请关闭它。"), rows),
+                SettingsSection(CWL("恢复默认"), [
+                    .action(CWL("恢复默认方案"), destructive: true) { [unowned self] in
+                        store.resetAll()
+                        self.handlebarNotice = CWL("已恢复默认方案")
+                        self.reloadVisibleSettings()
+                    }
+                ])
+            ]
+        }
+        controller.onLeave = { [weak self] in self?.handlebarLearning = nil }
+        return controller
+    }
+
+    @objc private func handlebarActionChanged(_ sender: ChoiceMenu) {
+        guard let raw = sender.accessibilityIdentifier,
+              let id = HandlebarKeyID(rawValue: raw),
+              HandlebarKeyAction.allCases.indices.contains(sender.selectedSegmentIndex) else { return }
+        HandlebarKeyStore.shared.setAction(id, action: HandlebarKeyAction.allCases[sender.selectedSegmentIndex])
+        reloadVisibleSettings()
+    }
+
+    @objc private func handlebarPayloadMatchChanged(_ sender: UISwitch) {
+        guard let raw = sender.accessibilityIdentifier,
+              let id = HandlebarKeyID(rawValue: raw) else { return }
+        HandlebarKeyStore.shared.setMatchPayload(id, enabled: sender.isOn)
+        reloadVisibleSettings()
+    }
+
+    private func beginHandlebarLearning(_ id: HandlebarKeyID) {
+        handlebarLearning = id
+        handlebarNotice = nil
+        handlebarStatus.text = CWL("请按下手把{1}…", [id.title])
+        reloadVisibleSettings()
     }
 
     fileprivate func vehiclePage() -> SettingsPageController {

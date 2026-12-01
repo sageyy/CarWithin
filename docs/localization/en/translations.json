@@ -16622,6 +16622,276 @@
       "scope": "permission",
       "kind": "literal",
       "note": "NSMicrophoneUsageDescription"
+    },
+    {
+      "zh": "上键",
+      "en": "Up",
+      "sources": [],
+      "id": "HB001",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "下键",
+      "en": "Down",
+      "sources": [],
+      "id": "HB002",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "左键",
+      "en": "Left",
+      "sources": [],
+      "id": "HB003",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "右键",
+      "en": "Right",
+      "sources": [],
+      "id": "HB004",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "返回键",
+      "en": "Back",
+      "sources": [],
+      "id": "HB005",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "确认键",
+      "en": "Confirm",
+      "sources": [],
+      "id": "HB006",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "SET 键",
+      "en": "SET",
+      "sources": [],
+      "id": "HB007",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "无动作",
+      "en": "No action",
+      "sources": [],
+      "id": "HB008",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "Siri",
+      "en": "Siri",
+      "sources": [],
+      "id": "HB009",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "音量+",
+      "en": "Volume +",
+      "sources": [],
+      "id": "HB010",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "音量-",
+      "en": "Volume −",
+      "sources": [],
+      "id": "HB011",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "退出 CarPlay",
+      "en": "Exit CarPlay",
+      "sources": [],
+      "id": "HB012",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "手把按键 {1} → {2}",
+      "en": "Handlebar {1} → {2}",
+      "sources": [],
+      "id": "HB013",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "手把按键触发退出 CarPlay",
+      "en": "Handlebar triggered Exit CarPlay",
+      "sources": [],
+      "id": "HB014",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "已学习 {1}：{2}",
+      "en": "Learned {1}: {2}",
+      "sources": [],
+      "id": "HB015",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "手把按钮",
+      "en": "Handlebar buttons",
+      "sources": [],
+      "id": "HB016",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "未学习",
+      "en": "Not learned",
+      "sources": [],
+      "id": "HB017",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "已学习 {1} 个",
+      "en": "{1} learned",
+      "sources": [],
+      "id": "HB018",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "请按下手把{1}…",
+      "en": "Press the handlebar {1}…",
+      "sources": [],
+      "id": "HB019",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "先点按键下方的“学习”，再按手把上的对应键。映射会在 CarPlay 运行时立即生效。",
+      "en": "Tap “Learn” below a key, then press that key on the handlebar. Mapping takes effect while CarPlay is running.",
+      "sources": [],
+      "id": "HB020",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "负载匹配",
+      "en": "Match payload",
+      "sources": [],
+      "id": "HB021",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "重新学习",
+      "en": "Learn again",
+      "sources": [],
+      "id": "HB022",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "清除此键",
+      "en": "Clear this key",
+      "sources": [],
+      "id": "HB023",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "学习此键",
+      "en": "Learn this key",
+      "sources": [],
+      "id": "HB024",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "已清除 {1}",
+      "en": "Cleared {1}",
+      "sources": [],
+      "id": "HB025",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "按键映射",
+      "en": "Key mapping",
+      "sources": [],
+      "id": "HB026",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "默认动作不会响应任何命令；学习后才会绑定实车按键。若同一个命令代表多个按键，请保持“负载匹配”开启；若命令载荷每次都变化，请关闭它。",
+      "en": "Default actions do not respond to any command; a key is bound only after learning. Keep “Match payload” on when one command represents several keys, and turn it off when the payload changes on every press.",
+      "sources": [],
+      "id": "HB027",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "恢复默认",
+      "en": "Restore defaults",
+      "sources": [],
+      "id": "HB028",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "恢复默认方案",
+      "en": "Restore default mapping",
+      "sources": [],
+      "id": "HB029",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "已恢复默认方案",
+      "en": "Default mapping restored",
+      "sources": [],
+      "id": "HB030",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
     }
   ]
 }

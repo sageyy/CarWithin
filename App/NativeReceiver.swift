@@ -100,6 +100,10 @@ final class NativeReceiver {
     var onCarPlayDisconnected: (() -> Void)?
     /// The CFMOTO/ZXMOTO instrument link failed while CarPlay itself is still running.
     var onCfmotoConnectionFailed: (() -> Void)?
+    /// Unparsed PXC control frames. Returning true lets the settings UI consume a key for learning.
+    var onHandlebarKey: ((HandlebarKeyEvent) -> Bool)?
+    /// Ask the owner to stop the local session (CarPlay has no public "leave app" HID control).
+    var onHandlebarExit: (() -> Void)?
     private var stopping = false
 
     /// BMS updates are serialized with output startup; CoreGraphics images are
@@ -169,6 +173,11 @@ final class NativeReceiver {
                              onConnectionFailed: { [weak self] in
                                  guard let self, !self.stopping else { return }
                                  DispatchQueue.main.async { self.onCfmotoConnectionFailed?() }
+                             },
+                             onKeyEvent: { [weak self] command, identifier, payload in
+                                 guard let self else { return }
+                                 let event = HandlebarKeyEvent(command: command, identifier: identifier, payload: payload)
+                                 DispatchQueue.main.async { self.handleHandlebarKey(event) }
                              })
             }
             if let target = configuration.ninebotAddress {
@@ -336,7 +345,20 @@ final class NativeReceiver {
             case .next: media.pressHID(CarPlayInfo.HID.media, Data([CarPlayInfo.MediaKey.next.rawValue]), release: Data([0]))
             case .siri: media.requestSiri()
             case .hookSwitch: media.pressHID(CarPlayInfo.HID.telephony, Data([CarPlayInfo.TelephonyKey.hookSwitch.rawValue]), release: Data([0]))
+            case .volumeUp: media.pressHID(CarPlayInfo.HID.media, Data([CarPlayInfo.MediaKey.volumeUp.rawValue]), release: Data([0]))
+            case .volumeDown: media.pressHID(CarPlayInfo.HID.media, Data([CarPlayInfo.MediaKey.volumeDown.rawValue]), release: Data([0]))
             }
+        }
+    }
+
+    private func handleHandlebarKey(_ event: HandlebarKeyEvent) {
+        if onHandlebarKey?(event) == true { return }
+        guard let binding = HandlebarKeyStore.shared.match(event), binding.action != .none else { return }
+        log(CWL("手把按键 {1} → {2}", [binding.id.title, binding.action.title]))
+        if binding.action == .exitCarPlay {
+            onHandlebarExit?()
+        } else if let control = binding.action.carPlayControl {
+            press(control)
         }
     }
     /// Day/night appearance for CarPlay. Remembered across sessions and sent once the event channel is up.

@@ -1,4 +1,4 @@
-name: Build CarWithin 1.0.26 (张雪 500RR/820RR/820R + 崩溃诊断)
+name: Build CarWithin 1.0.26
 
 # 当前仓库源码已包含张雪 1.0.26 / 150AURA 补丁、连接保持和崩溃诊断。
 # 在 Actions 页手动 Run workflow。

@@ -86,12 +86,14 @@ final class CfmotoOutput {
                onState: @escaping (String) -> Void, onLog: @escaping (String) -> Void,
                requestKeyframe: @escaping () -> Void,
                onMediaSize: @escaping (Int, Int) -> Void,
-               onConnectionFailed: @escaping () -> Void) {
+               onConnectionFailed: @escaping () -> Void,
+               onKeyEvent: @escaping (UInt32, UInt32, Data) -> Void) {
         stop()
         let next = Session(queue: queue, localAddress: localAddress, targetAddress: targetAddress,
                            phone: phone, profile: profile,
                            onState: onState, onLog: onLog, requestKeyframe: requestKeyframe,
-                           onMediaSize: onMediaSize, onConnectionFailed: onConnectionFailed)
+                           onMediaSize: onMediaSize, onConnectionFailed: onConnectionFailed,
+                           onKeyEvent: onKeyEvent)
         sessionLock.lock()
         session = next
         sessionLock.unlock()
@@ -154,14 +156,18 @@ final class CfmotoOutput {
         init(queue: DispatchQueue, localAddress: String, targetAddress: String, phone: TailingPhoneInfo,
              profile: CfmotoProfile, onState: @escaping (String) -> Void, onLog: @escaping (String) -> Void,
              requestKeyframe: @escaping () -> Void, onMediaSize: @escaping (Int, Int) -> Void,
-             onConnectionFailed: @escaping () -> Void) {
+             onConnectionFailed: @escaping () -> Void,
+             onKeyEvent: @escaping (UInt32, UInt32, Data) -> Void) {
             self.queue = queue
             self.profile = profile
             self.encodeWidth = profile.pxcWidth
             self.encodeHeight = profile.pxcHeight
             self.bitrate = profile.bitrate
             self.connection = PxcConnection(localIP: localAddress, targetIP: targetAddress,
-                                            phone: phone, dashboard: profile.label, log: onLog)
+                                            phone: phone, dashboard: profile.label, log: onLog,
+                                            onControlEvent: { command, identifier, payload in
+                                                onKeyEvent(command, identifier, payload)
+                                            })
             self.onState = onState
             self.onLog = onLog
             self.requestKeyframe = requestKeyframe
