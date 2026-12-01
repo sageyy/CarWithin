@@ -16928,6 +16928,222 @@
       "scope": "native",
       "note": "",
       "kind": "literal"
+    },
+    {
+      "zh": "正在读取 Wi-Fi 名称…",
+      "en": "Reading the current Wi-Fi name…",
+      "sources": [],
+      "id": "HB035",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "当前签名不支持读取 Wi-Fi 名称，请手动填写。",
+      "en": "This build cannot read the Wi-Fi name; enter it manually.",
+      "sources": [],
+      "id": "HB036",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "CarPlay 运行中无法读取当前 Wi-Fi，请先停止 CarPlay。",
+      "en": "Cannot read the current Wi-Fi while CarPlay is running; stop CarPlay first.",
+      "sources": [],
+      "id": "HB037",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "当前模式不需要填写 Wi-Fi。",
+      "en": "This mode does not require Wi-Fi details.",
+      "sources": [],
+      "id": "HB038",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "正在读取 Wi-Fi 名称，请稍候…",
+      "en": "Reading the Wi-Fi name, please wait…",
+      "sources": [],
+      "id": "HB039",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "读取 Wi-Fi 名称超时，请确认已连接 Wi-Fi 并允许定位权限。",
+      "en": "Reading the Wi-Fi name timed out. Make sure Wi-Fi is connected and location access is allowed.",
+      "sources": [],
+      "id": "HB040",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "无法读取 Wi-Fi 名称，请确认已连接 Wi-Fi、允许定位权限后重试。",
+      "en": "Could not read the Wi-Fi name. Make sure Wi-Fi is connected and location access is allowed, then try again.",
+      "sources": [],
+      "id": "HB041",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "媒体按键 · {1}",
+      "en": "Media key · {1}",
+      "sources": [],
+      "id": "HB042",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "播放",
+      "en": "Play",
+      "sources": [],
+      "id": "HB043",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "暂停",
+      "en": "Pause",
+      "sources": [],
+      "id": "HB044",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "播放/暂停键",
+      "en": "Play/Pause key",
+      "sources": [],
+      "id": "HB045",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "下一曲键",
+      "en": "Next track key",
+      "sources": [],
+      "id": "HB046",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "上一曲键",
+      "en": "Previous track key",
+      "sources": [],
+      "id": "HB047",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "音量+键",
+      "en": "Volume up key",
+      "sources": [],
+      "id": "HB048",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "音量-键",
+      "en": "Volume down key",
+      "sources": [],
+      "id": "HB049",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "开始接收媒体按键（音量与播放控制）",
+      "en": "Media key capture started (volume and playback)",
+      "sources": [],
+      "id": "HB050",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "已停止接收媒体按键",
+      "en": "Media key capture stopped",
+      "sources": [],
+      "id": "HB051",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "手把按键接收",
+      "en": "Handlebar key capture",
+      "sources": [],
+      "id": "HB052",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "媒体按键通道已登记：音频类别 {1}",
+      "en": "Media key channel registered: audio category {1}",
+      "sources": [],
+      "id": "HB053",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "收到媒体键：{1}",
+      "en": "Media key received: {1}",
+      "sources": [],
+      "id": "HB054",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "手把媒体键 {1} → {2}",
+      "en": "Handlebar media key {1} → {2}",
+      "sources": [],
+      "id": "HB055",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "手把学习收到媒体键：{1}",
+      "en": "Learning captured media key: {1}",
+      "sources": [],
+      "id": "HB056",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "请按下手把{1}。若按键在 iPhone 上表现为音量或播放控制，也会一并记录。",
+      "en": "Press the handlebar key {1}. Keys that act as volume or playback controls on the iPhone are captured too.",
+      "sources": [],
+      "id": "HB057",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "先点按键下方的“学习”，再按手把上的对应键。若按键在 iPhone 上只是调音量或切歌，学习时请让 CarWithin 保持前台并暂停音乐。",
+      "en": "Tap “Learn” under a key, then press it on the handlebar. If the key only changes volume or tracks on the iPhone, keep CarWithin in the foreground and pause music while learning.",
+      "sources": [],
+      "id": "HB058",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
     }
   ]
 }

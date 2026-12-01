@@ -18701,6 +18701,414 @@
           }
         }
       }
+    },
+    "正在读取 Wi-Fi 名称…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading the current Wi-Fi name…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取 Wi-Fi 名称…"
+          }
+        }
+      }
+    },
+    "当前签名不支持读取 Wi-Fi 名称，请手动填写。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This build cannot read the Wi-Fi name; enter it manually."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前签名不支持读取 Wi-Fi 名称，请手动填写。"
+          }
+        }
+      }
+    },
+    "CarPlay 运行中无法读取当前 Wi-Fi，请先停止 CarPlay。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cannot read the current Wi-Fi while CarPlay is running; stop CarPlay first."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CarPlay 运行中无法读取当前 Wi-Fi，请先停止 CarPlay。"
+          }
+        }
+      }
+    },
+    "当前模式不需要填写 Wi-Fi。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This mode does not require Wi-Fi details."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前模式不需要填写 Wi-Fi。"
+          }
+        }
+      }
+    },
+    "正在读取 Wi-Fi 名称，请稍候…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading the Wi-Fi name, please wait…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取 Wi-Fi 名称，请稍候…"
+          }
+        }
+      }
+    },
+    "读取 Wi-Fi 名称超时，请确认已连接 Wi-Fi 并允许定位权限。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading the Wi-Fi name timed out. Make sure Wi-Fi is connected and location access is allowed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取 Wi-Fi 名称超时，请确认已连接 Wi-Fi 并允许定位权限。"
+          }
+        }
+      }
+    },
+    "无法读取 Wi-Fi 名称，请确认已连接 Wi-Fi、允许定位权限后重试。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read the Wi-Fi name. Make sure Wi-Fi is connected and location access is allowed, then try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取 Wi-Fi 名称，请确认已连接 Wi-Fi、允许定位权限后重试。"
+          }
+        }
+      }
+    },
+    "媒体按键 · {1}": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Media key · {1}"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "媒体按键 · {1}"
+          }
+        }
+      }
+    },
+    "播放": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放"
+          }
+        }
+      }
+    },
+    "暂停": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂停"
+          }
+        }
+      }
+    },
+    "播放/暂停键": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play/Pause key"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放/暂停键"
+          }
+        }
+      }
+    },
+    "下一曲键": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next track key"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一曲键"
+          }
+        }
+      }
+    },
+    "上一曲键": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous track key"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一曲键"
+          }
+        }
+      }
+    },
+    "音量+键": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume up key"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音量+键"
+          }
+        }
+      }
+    },
+    "音量-键": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume down key"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音量-键"
+          }
+        }
+      }
+    },
+    "开始接收媒体按键（音量与播放控制）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Media key capture started (volume and playback)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始接收媒体按键（音量与播放控制）"
+          }
+        }
+      }
+    },
+    "已停止接收媒体按键": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Media key capture stopped"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停止接收媒体按键"
+          }
+        }
+      }
+    },
+    "手把按键接收": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handlebar key capture"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手把按键接收"
+          }
+        }
+      }
+    },
+    "媒体按键通道已登记：音频类别 {1}": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Media key channel registered: audio category {1}"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "媒体按键通道已登记：音频类别 {1}"
+          }
+        }
+      }
+    },
+    "收到媒体键：{1}": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Media key received: {1}"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收到媒体键：{1}"
+          }
+        }
+      }
+    },
+    "手把媒体键 {1} → {2}": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handlebar media key {1} → {2}"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手把媒体键 {1} → {2}"
+          }
+        }
+      }
+    },
+    "手把学习收到媒体键：{1}": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Learning captured media key: {1}"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手把学习收到媒体键：{1}"
+          }
+        }
+      }
+    },
+    "请按下手把{1}。若按键在 iPhone 上表现为音量或播放控制，也会一并记录。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press the handlebar key {1}. Keys that act as volume or playback controls on the iPhone are captured too."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请按下手把{1}。若按键在 iPhone 上表现为音量或播放控制，也会一并记录。"
+          }
+        }
+      }
+    },
+    "先点按键下方的“学习”，再按手把上的对应键。若按键在 iPhone 上只是调音量或切歌，学习时请让 CarWithin 保持前台并暂停音乐。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap “Learn” under a key, then press it on the handlebar. If the key only changes volume or tracks on the iPhone, keep CarWithin in the foreground and pause music while learning."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先点按键下方的“学习”，再按手把上的对应键。若按键在 iPhone 上只是调音量或切歌，学习时请让 CarWithin 保持前台并暂停音乐。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

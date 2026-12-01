@@ -79,6 +79,8 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private var autoFillWiFiFromCurrentNetwork = false
     private var returnFromSystemWiFiSetup = false
     private var fetchingNetwork = false
+    private var wifiFetchGeneration = 0
+    private var wifiRetryGeneration = 0
     private var canDetectWiFiName: Bool { (Bundle.main.object(forInfoDictionaryKey: "TDSWiFiNameDetection") as? String) == "YES" }
     /// The settings sheet while it is shown.
     private weak var settingsNavigation: UINavigationController?
@@ -387,7 +389,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     override var prefersHomeIndicatorAutoHidden: Bool { fullscreenContainer != nil }
     private var displayedVideo = false
     private var identity: AccessoryIdentity?
-    private var running = false
+    private var running = false { didSet { if running != oldValue { updateHandlebarMediaCapture() } } }
     private var checkingForUpdates = false
     private var updateCheckTask: Task<Void, Never>?
     private var updateTimer: Timer?
@@ -796,14 +798,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             self.setStatus(CWL("仪表链路中断，正在自动重连…"), tone: .warning)
             self.requestAutoReconnect(reason: "仪表链路中断", delay: 3, needsStop: true)
         }
-        receiver.onHandlebarExit = { [weak self] in
-            guard let self, self.running else { return }
-            self.log(CWL("手把按键触发退出 CarPlay"))
-            self.userStopped = true
-            self.reconnectGeneration += 1
-            self.autoReconnectWork?.cancel()
-            self.stop()
-        }
+        receiver.onHandlebarExit = { [weak self] in self?.handlebarRequestedExit() }
         receiver.onHandlebarKey = { [weak self] event in
             guard let self else { return false }
             return self.consumeHandlebarLearning(event)
@@ -1696,6 +1691,8 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     }
     @objc private func detectNetwork() {
         autoFillWiFiFromCurrentNetwork = true
+        passwordStatus.text = CWL("正在读取 Wi-Fi 名称…")
+        reloadVisibleSettings()
         refreshCurrentNetwork(requestPermission: true)
     }
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
@@ -1706,13 +1703,45 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     }
     private func refreshCurrentNetwork(requestPermission: Bool) {
         let shouldAutoFill = autoFillWiFiFromCurrentNetwork || (activeWiFiForm == nil && (ssidField.text ?? "").isEmpty)
-        guard canDetectWiFiName, !running, !waitingForNetwork, !fetchingNetwork, needsNetworkDetails,
-              requestPermission || shouldAutoFill else { return }
+        guard canDetectWiFiName else {
+            log("WiFi检测跳过：当前签名未启用 Wi-Fi 名称读取")
+            if requestPermission {
+                passwordStatus.text = CWL("当前签名不支持读取 Wi-Fi 名称，请手动填写。")
+                reloadVisibleSettings()
+            }
+            return
+        }
+        guard !running, !waitingForNetwork else {
+            log("WiFi检测跳过：CarPlay 运行中")
+            if requestPermission {
+                passwordStatus.text = CWL("CarPlay 运行中无法读取当前 Wi-Fi，请先停止 CarPlay。")
+                reloadVisibleSettings()
+            }
+            return
+        }
+        guard needsNetworkDetails else {
+            log("WiFi检测跳过：当前模式不需要 Wi-Fi")
+            if requestPermission {
+                passwordStatus.text = CWL("当前模式不需要填写 Wi-Fi。")
+                reloadVisibleSettings()
+            }
+            return
+        }
+        guard !fetchingNetwork else {
+            log("WiFi检测跳过：已有读取任务")
+            if requestPermission {
+                passwordStatus.text = CWL("正在读取 Wi-Fi 名称，请稍候…")
+                reloadVisibleSettings()
+            }
+            return
+        }
+        guard requestPermission || shouldAutoFill else { return }
         let authorization = locationManager.authorizationStatus
         if authorization == .notDetermined, requestPermission {
             awaitingNetworkPermission = true; locationManager.requestWhenInUseAuthorization(); return
         }
         guard authorization == .authorizedWhenInUse || authorization == .authorizedAlways else {
+            log("WiFi检测跳过：定位权限未授权（\(authorization.rawValue)）")
             if requestPermission {
                 passwordStatus.text = CWL("可以手动填写 Wi-Fi 名称，也可允许精确位置后自动读取。")
                 reloadVisibleSettings()
@@ -1720,17 +1749,31 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             return
         }
         fetchingNetwork = true
+        wifiFetchGeneration += 1
+        let generation = wifiFetchGeneration
         let previousSSID = ssidField.text
         let form = activeWiFiForm
+        log("WiFi检测开始：requestPermission=\(requestPermission) auto=\(shouldAutoFill) auth=\(authorization.rawValue)")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
+            guard let self, self.fetchingNetwork, self.wifiFetchGeneration == generation else { return }
+            self.fetchingNetwork = false
+            self.log("WiFi检测超时")
+            if requestPermission {
+                self.passwordStatus.text = CWL("读取 Wi-Fi 名称超时，请确认已连接 Wi-Fi 并允许定位权限。")
+                self.reloadVisibleSettings()
+            }
+        }
         NEHotspotNetwork.fetchCurrent { [weak self] network in
             DispatchQueue.main.async {
-                guard let self else { return }; self.fetchingNetwork = false
+                guard let self, self.wifiFetchGeneration == generation else { return }
+                self.fetchingNetwork = false
+                self.log("WiFi检测结果：\(network?.ssid ?? "nil")")
                 guard !self.running, !self.ssidField.isFirstResponder, !self.passwordField.isFirstResponder,
                       self.ssidField.text == previousSSID, self.activeWiFiForm == form, !self.waitingForNetwork else { return }
                 var shouldReload = requestPermission
                 guard let network else {
                     if requestPermission {
-                        self.passwordStatus.text = CWL("无法读取 Wi-Fi 名称，请确认精确位置权限后手动填写。")
+                        self.passwordStatus.text = CWL("无法读取 Wi-Fi 名称，请确认已连接 Wi-Fi、允许定位权限后重试。")
                         self.reloadVisibleSettings()
                     }
                     return
@@ -1744,6 +1787,19 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
                     }
                 }
                 if shouldReload { self.reloadVisibleSettings() }
+            }
+        }
+    }
+    private func scheduleWiFiDetectionRetries() {
+        wifiRetryGeneration += 1
+        let generation = wifiRetryGeneration
+        for delay in [0.4, 1.2, 2.5, 4.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self, self.wifiRetryGeneration == generation,
+                      self.activeWiFiForm != nil, self.activeWiFiFormIsAdding,
+                      (self.ssidField.text ?? "").isEmpty, !self.running, !self.waitingForNetwork else { return }
+                self.log("WiFi检测重试：\(delay) 秒")
+                self.refreshCurrentNetwork(requestPermission: true)
             }
         }
     }
@@ -2236,8 +2292,13 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     }
     @objc private func becameActive() {
         refreshNetworkAddresses()
+        let returningFromWiFiSettings = returnFromSystemWiFiSetup
         refreshCurrentNetwork(requestPermission: false)
-        if returnFromSystemWiFiSetup {
+        HandlebarMediaCapture.shared.refreshNowPlaying()
+        if activeWiFiForm != nil, activeWiFiFormIsAdding || returningFromWiFiSettings {
+            scheduleWiFiDetectionRetries()
+        }
+        if returningFromWiFiSettings {
             returnFromSystemWiFiSetup = false
             if needsNetworkDetails, WiFiPresetStore.selected() == nil, !running, !waitingForNetwork {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
@@ -3034,7 +3095,7 @@ extension ReceiverViewController {
             let store = HandlebarKeyStore.shared
             self.handlebarStatus.text = self.handlebarNotice
                 ?? self.handlebarLearning.map { CWL("请按下手把{1}…", [$0.title]) }
-                ?? CWL("先点按键下方的“学习”，再按手把上的对应键。映射会在 CarPlay 运行时立即生效。")
+                ?? CWL("先点按键下方的“学习”，再按手把上的对应键。若按键在 iPhone 上只是调音量或切歌，学习时请让 CarWithin 保持前台并暂停音乐。")
             var rows: [SettingsRow] = [.note(self.handlebarStatus)]
             for id in HandlebarKeyID.allCases {
                 let binding = store.binding(id)
@@ -3060,6 +3121,7 @@ extension ReceiverViewController {
                     rows.append(.action(CWL("清除此键")) { [unowned self] in
                         store.clear(id)
                         self.handlebarNotice = CWL("已清除 {1}", [id.title])
+                        self.updateHandlebarMediaCapture()
                         self.reloadVisibleSettings()
                     })
                 } else {
@@ -3074,12 +3136,17 @@ extension ReceiverViewController {
                     .action(CWL("恢复默认方案"), destructive: true) { [unowned self] in
                         store.resetAll()
                         self.handlebarNotice = CWL("已恢复默认方案")
+                        self.updateHandlebarMediaCapture()
                         self.reloadVisibleSettings()
                     }
                 ])
             ]
         }
-        controller.onLeave = { [weak self] in self?.handlebarLearning = nil }
+        controller.onLeave = { [weak self] in
+            guard let self else { return }
+            self.handlebarLearning = nil
+            self.updateHandlebarMediaCapture()
+        }
         return controller
     }
 
@@ -3101,28 +3168,75 @@ extension ReceiverViewController {
     @discardableResult
     private func consumeHandlebarLearning(_ event: HandlebarKeyEvent) -> Bool {
         guard let id = handlebarLearning, !HandlebarKeyStore.isSessionEvent(event) else { return false }
-        let bytes = event.payload.prefix(16).map { String(format: "%02x", $0) }.joined()
-        log(String(format: "手把学习收到原始命令 0x%08x（%d 字节）载荷 %@",
-                   event.command, event.payload.count, bytes))
+        if let key = HandlebarMediaKey(command: event.command) {
+            log(CWL("手把学习收到媒体键：{1}", [key.title]))
+        } else {
+            let bytes = event.payload.prefix(16).map { String(format: "%02x", $0) }.joined()
+            log(String(format: "手把学习收到原始命令 0x%08x（%d 字节）载荷 %@",
+                       event.command, event.payload.count, bytes))
+        }
         HandlebarKeyStore.shared.learn(id, event: event)
         handlebarLearning = nil
         handlebarLearningAlert?.dismiss(animated: true)
         handlebarLearningAlert = nil
         let signature = HandlebarKeyStore.shared.binding(id).signature?.display ?? ""
         handlebarNotice = CWL("已学习 {1}：{2}", [id.title, signature])
+        updateHandlebarMediaCapture()
         reloadVisibleSettings()
         return true
+    }
+
+    /// The media channel is only opened while learning or while a media key is already bound, so
+    /// users who never learn those keys keep their normal now-playing app.
+    private func updateHandlebarMediaCapture() {
+        let capture = HandlebarMediaCapture.shared
+        guard running, handlebarLearning != nil || HandlebarKeyStore.shared.hasMediaBinding else {
+            if capture.isRunning { capture.stop() }
+            return
+        }
+        capture.onLog = { [weak self] in self?.log($0) }
+        capture.onEvent = { [weak self] event in self?.handlebarMediaEvent(event) ?? false }
+        if capture.isRunning { capture.refreshNowPlaying() } else { capture.start() }
+    }
+
+    private func handlebarMediaEvent(_ event: HandlebarKeyEvent) -> Bool {
+        if consumeHandlebarLearning(event) { return true }
+        guard let key = HandlebarMediaKey(command: event.command) else { return false }
+        if let binding = HandlebarKeyStore.shared.match(event), binding.action != .none {
+            log(CWL("手把媒体键 {1} → {2}", [binding.id.title, binding.action.title]))
+            performHandlebarAction(binding.action)
+            return true
+        }
+        // An unbound key keeps doing what it always did; volume keys are observe-only.
+        if let fallback = key.fallbackAction { performHandlebarAction(fallback) }
+        return true
+    }
+
+    private func performHandlebarAction(_ action: HandlebarKeyAction) {
+        if action == .exitCarPlay { handlebarRequestedExit(); return }
+        guard let control = action.carPlayControl else { return }
+        receiver.press(control)
+    }
+
+    private func handlebarRequestedExit() {
+        guard running else { return }
+        log(CWL("手把按键触发退出 CarPlay"))
+        userStopped = true
+        reconnectGeneration += 1
+        autoReconnectWork?.cancel()
+        stop()
     }
 
     private func beginHandlebarLearning(_ id: HandlebarKeyID) {
         handlebarLearning = id
         handlebarNotice = nil
         handlebarStatus.text = CWL("请按下手把{1}…", [id.title])
+        updateHandlebarMediaCapture()
         reloadVisibleSettings()
         log(CWL("手把按键学习已就绪：{1}，请按下实车按键", [id.title]))
         let alert = UIAlertController(title: CWL("学习手把按键"),
                                       message: running
-                                          ? CWL("请按下手把{1}。学习会捕获 PXC 控制/媒体和 iAP2 原始命令。", [id.title])
+                                          ? CWL("请按下手把{1}。若按键在 iPhone 上表现为音量或播放控制，也会一并记录。", [id.title])
                                           : CWL("请先启动 CarPlay 并连接仪表，再按下手把{1}。", [id.title]),
                                       preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: CWL("取消"), style: .cancel) { [weak self] _ in
@@ -3131,6 +3245,7 @@ extension ReceiverViewController {
                 self.handlebarLearning = nil
                 self.handlebarNotice = nil
                 self.log("手把按键学习已取消：\(id.title)")
+                self.updateHandlebarMediaCapture()
                 self.reloadVisibleSettings()
             }
             self.handlebarLearningAlert = nil
@@ -3227,6 +3342,7 @@ extension ReceiverViewController {
         activeWiFiForm = form
         activeWiFiFormIsAdding = isAdding
         autoFillWiFiFromCurrentNetwork = isAdding
+        wifiRetryGeneration += 1
         if isAdding {
             DispatchQueue.main.async { [weak self] in self?.refreshCurrentNetwork(requestPermission: true) }
         }
@@ -3269,6 +3385,9 @@ extension ReceiverViewController {
             self.activeWiFiFormIsAdding = false
             self.autoFillWiFiFromCurrentNetwork = false
             self.awaitingNetworkPermission = false
+            self.wifiFetchGeneration += 1
+            self.fetchingNetwork = false
+            self.wifiRetryGeneration += 1
             guard editable, !self.running, !self.waitingForNetwork else { return }
             let hasName = !(self.ssidField.text ?? "").isEmpty
             if hasName, self.saveCurrentWiFiPreset() {
