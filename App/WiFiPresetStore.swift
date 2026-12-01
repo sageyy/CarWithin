@@ -62,6 +62,21 @@ enum WiFiPresetStore {
         }
     }
 
+    /// The instrument reports its hotspot name (HUName) on every CarPlay connection. It is kept
+    /// even after presets are deleted, so the add-Wi-Fi form can be prefilled when iOS hides the SSID.
+    private static let instrumentNameKey = "lastInstrumentWiFiName.v1"
+
+    static func rememberInstrumentName(_ name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != "-" else { return }
+        UserDefaults.standard.set(trimmed, forKey: instrumentNameKey)
+    }
+
+    static var lastInstrumentName: String? {
+        guard let value = UserDefaults.standard.string(forKey: instrumentNameKey), !value.isEmpty else { return nil }
+        return value
+    }
+
     private static func persist(_ values: [WiFiPreset]) {
         if let data = try? JSONEncoder().encode(values) {
             UserDefaults.standard.set(data, forKey: presetsKey)

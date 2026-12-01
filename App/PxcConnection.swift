@@ -281,6 +281,7 @@ final class PxcConnection: @unchecked Sendable {
         let channel = object["channel"].map { "\($0)" } ?? "-"
         let flavor = object["flavor"].map { "\($0)" } ?? "-"
         log("\(dashboard) 仪表型号=\(name) HUID=\(huid) channel=\(channel) flavor=\(flavor)，已回应本机 RSA 身份")
+        WiFiPresetStore.rememberInstrumentName(name)
     }
 
     private func checkSerialNumber(_ socket: TailingSocket, _ request: TailingProtocol.Control) throws {

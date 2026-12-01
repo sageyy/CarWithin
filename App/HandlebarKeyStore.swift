@@ -1,6 +1,7 @@
 import Foundation
 import AVFoundation
 import MediaPlayer
+import UIKit
 
 /// Physical keys exposed by instrument handlebars. The first four are the CFMOTO layout;
 /// the rest are present on dashboards with a full D-pad and a separate confirm key.
@@ -248,6 +249,16 @@ final class HandlebarKeyStore {
         bindings.contains { $0.signature?.mediaKey != nil }
     }
 
+    /// Play/pause keys need CarWithin to hold the Now Playing slot; volume keys do not.
+    var hasPlayPauseBinding: Bool {
+        bindings.contains { binding in
+            switch binding.signature?.mediaKey {
+            case .play, .pause, .togglePlayPause: true
+            default: false
+            }
+        }
+    }
+
     func binding(_ id: HandlebarKeyID) -> HandlebarBinding {
         bindings.first { $0.id == id } ?? HandlebarBinding(id: id, action: .none)
     }
@@ -308,20 +319,54 @@ final class HandlebarMediaCapture: NSObject {
     private var lastVolumeAt = DispatchTime(uptimeNanoseconds: 0)
     private(set) var isRunning = false
 
+    /// Hardware volume keys cannot be intercepted, and once the phone hits minimum or maximum the
+    /// rocker stops producing changes at all. Pinning the level keeps every press detectable and
+    /// stops the handlebar from touching the phone's own volume.
+    private static let volumeLockKey = "handlebarVolumeLock_v1"
+    var locksVolume: Bool {
+        get {
+            guard let stored = UserDefaults.standard.object(forKey: Self.volumeLockKey) as? Bool else { return true }
+            return stored
+        }
+        set {
+            UserDefaults.standard.set(newValue, forKey: Self.volumeLockKey)
+            applyVolumeLock()
+        }
+    }
+    /// Middle of the range: far enough from both ends that one press always changes the level.
+    private let pinnedVolume: Float = 0.5
+    private var volumeHost: MPVolumeView?
+    private var volumeSlider: UISlider?
+    private var keepAlivePlayer: AVAudioPlayer?
+    private var restoringVolume = false
+    private var pinnedVolumeApplied = false
+
     var onLog: ((String) -> Void)?
     /// Returns true when the event was used; unbound media keys keep their normal behaviour.
     var onEvent: ((HandlebarKeyEvent) -> Bool)?
+    /// Play/pause keys need the audio session; volume keys are observed either way.
+    var needsPlayPauseSession = false {
+        didSet {
+            guard isRunning, needsPlayPauseSession != oldValue else { return }
+            if needsPlayPauseSession { holdAudioSession() } else { releaseAudioSession() }
+        }
+    }
 
     func start() {
+        guard Thread.isMainThread else { DispatchQueue.main.async { [weak self] in self?.start() }; return }
         guard !isRunning else { return }
         isRunning = true
         registerCommands()
+        if needsPlayPauseSession { holdAudioSession() }
+        prepareVolumeControl()
         startObservingVolume()
+        pinVolumeIfLocked()
         refreshNowPlaying()
         onLog?(CWL("开始接收媒体按键（音量与播放控制）"))
     }
 
     func stop() {
+        guard Thread.isMainThread else { DispatchQueue.main.async { [weak self] in self?.stop() }; return }
         guard isRunning else { return }
         isRunning = false
         for (command, target) in targets { command.removeTarget(target) }
@@ -332,6 +377,8 @@ final class HandlebarMediaCapture: NSObject {
         center.nextTrackCommand.isEnabled = false
         center.previousTrackCommand.isEnabled = false
         stopObservingVolume()
+        teardownVolumeControl()
+        releaseAudioSession()
         let title = MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPMediaItemPropertyTitle] as? String
         if title == "CarWithin" {
             MPNowPlayingInfoCenter.default().playbackState = .stopped
@@ -340,10 +387,54 @@ final class HandlebarMediaCapture: NSObject {
         onLog?(CWL("已停止接收媒体按键"))
     }
 
+    /// Play/pause only reaches an app that is actually playing audio, so a silent loop is kept while
+    /// the channel is open. Without it a paused music app keeps the Now Playing slot and SET goes there.
+    private func holdAudioSession() {
+        guard keepAlivePlayer == nil else { return }
+        do {
+            let session = AVAudioSession.sharedInstance()
+            if session.category != .playback && session.category != .playAndRecord {
+                try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            }
+            try session.setActive(true)
+            let player = try AVAudioPlayer(data: Self.silentWave())
+            player.numberOfLoops = -1
+            player.volume = 1
+            _ = player.play()
+            keepAlivePlayer = player
+            onLog?(CWL("已启用媒体会话：其它音频{1}播放", [session.isOtherAudioPlaying ? "正在" : "未"]))
+        } catch {
+            onLog?(CWL("无法占用媒体会话：{1}", [error.localizedDescription]))
+        }
+    }
+
+    private func releaseAudioSession() {
+        keepAlivePlayer?.stop()
+        keepAlivePlayer = nil
+    }
+
+    /// One second of 8 kHz mono 16-bit silence with a minimal WAV header.
+    private static func silentWave(seconds: Double = 1, sampleRate: Int = 8000) -> Data {
+        let dataSize = Int(Double(sampleRate) * seconds) * 2
+        var data = Data()
+        func text(_ value: String) { data.append(contentsOf: Array(value.utf8)) }
+        func put32(_ value: UInt32) { var v = value.littleEndian; withUnsafeBytes(of: &v) { data.append(contentsOf: $0) } }
+        func put16(_ value: UInt16) { var v = value.littleEndian; withUnsafeBytes(of: &v) { data.append(contentsOf: $0) } }
+        text("RIFF"); put32(UInt32(36 + dataSize)); text("WAVE")
+        text("fmt "); put32(16); put16(1); put16(1)
+        put32(UInt32(sampleRate)); put32(UInt32(sampleRate * 2)); put16(2); put16(16)
+        text("data"); put32(UInt32(dataSize))
+        data.append(Data(count: dataSize))
+        return data
+    }
+
     /// Re-published when the app returns to the foreground, because media apps claim it back.
     /// Holding now-playing is what makes iOS deliver these keys to CarWithin instead of the music app.
     func refreshNowPlaying() {
         guard isRunning else { return }
+        // The window can appear late (background start, PiP), so keep trying to host the volume view.
+        prepareVolumeControl()
+        pinVolumeIfLocked()
         let session = AVAudioSession.sharedInstance()
         var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
         info[MPMediaItemPropertyTitle] = "CarWithin"
@@ -365,13 +456,89 @@ final class HandlebarMediaCapture: NSObject {
         for (command, key) in pairs {
             command.isEnabled = true
             let target = command.addTarget { [weak self] _ in
-                guard let self, self.isRunning else { return .commandFailed }
-                self.onLog?(CWL("收到媒体键：{1}", [key.title]))
-                _ = self.onEvent?(key.event)
+                DispatchQueue.main.async {
+                    guard let self, self.isRunning else { return }
+                    self.onLog?(CWL("收到媒体键：{1}", [key.title]))
+                    _ = self.onEvent?(key.event)
+                }
                 return .success
             }
             targets.append((command, target))
         }
+    }
+
+    /// The system volume can only be written through a live MPVolumeView slider; without one the
+    /// keys stay observable but the level keeps drifting into the dead zones at both ends.
+    private func prepareVolumeControl() {
+        guard locksVolume else { return }
+        if let host = volumeHost {
+            // The slider only exists after MPVolumeView lays out, so look again on later passes.
+            if volumeSlider == nil { volumeSlider = Self.slider(in: host) }
+            return
+        }
+        let view = MPVolumeView(frame: CGRect(x: -3000, y: -3000, width: 140, height: 40))
+        view.showsRouteButton = false
+        view.alpha = 0.01
+        guard let window = Self.hostWindow() else {
+            onLog?(CWL("无法屏蔽音量：没有可用窗口"))
+            return
+        }
+        window.addSubview(view)
+        view.layoutIfNeeded()
+        volumeHost = view
+        volumeSlider = Self.slider(in: view)
+        onLog?(volumeSlider == nil
+            ? CWL("无法屏蔽音量：系统未提供音量控件，按键仍可用但音量会变化")
+            : CWL("已接管媒体音量：手把音量键不再改变手机音量"))
+    }
+
+    private func teardownVolumeControl() {
+        volumeHost?.removeFromSuperview()
+        volumeHost = nil
+        volumeSlider = nil
+        restoringVolume = false
+        pinnedVolumeApplied = false
+    }
+
+    private func applyVolumeLock() {
+        guard Thread.isMainThread else { DispatchQueue.main.async { [weak self] in self?.applyVolumeLock() }; return }
+        guard isRunning else { return }
+        if locksVolume {
+            pinnedVolumeApplied = false
+            prepareVolumeControl()
+            pinVolumeIfLocked()
+        } else {
+            teardownVolumeControl()
+            onLog?(CWL("已关闭音量屏蔽：手把音量键将改变手机音量"))
+        }
+    }
+
+    private func pinVolumeIfLocked() {
+        guard locksVolume, !pinnedVolumeApplied, let slider = volumeSlider else { return }
+        pinnedVolumeApplied = true
+        restoringVolume = true
+        slider.value = pinnedVolume
+        lastVolume = pinnedVolume
+        lastVolumeAt = DispatchTime.now()
+        onLog?(CWL("媒体音量固定在 {1}", ["\(Int(pinnedVolume * 100))%"]))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            guard let self else { return }
+            self.restoringVolume = false
+            self.lastVolume = AVAudioSession.sharedInstance().outputVolume
+        }
+    }
+
+    private static func hostWindow() -> UIWindow? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return scenes.flatMap { $0.windows }.first { $0.isKeyWindow } ?? scenes.first?.windows.first
+    }
+
+    private static func slider(in view: UIView) -> UISlider? {
+        for subview in view.subviews {
+            if let slider = subview as? UISlider { return slider }
+            if let found = slider(in: subview) { return found }
+        }
+        return nil
     }
 
     private func startObservingVolume() {
@@ -391,21 +558,37 @@ final class HandlebarMediaCapture: NSObject {
 
     override func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {
         guard keyPath == volumeKeyPath, let value = change?[.newKey] as? Float else { return }
-        emitVolume(value)
+        DispatchQueue.main.async { [weak self] in self?.emitVolume(value) }
     }
 
-    /// Hardware volume keys move the system volume, so they can only be observed, never blocked.
+    /// Hardware volume keys move the system volume, so a press is a level change we undo right away.
     private func emitVolume(_ value: Float) {
         let previous = lastVolume
         lastVolume = value
-        guard isRunning, let previous else { return }
+        guard isRunning, !restoringVolume, let previous else { return }
         let delta = value - previous
         guard abs(delta) > 0.004 else { return }
+        // One rocker detent can arrive as several rapid steps; treat the burst as one press.
         let now = DispatchTime.now()
-        guard now.uptimeNanoseconds &- lastVolumeAt.uptimeNanoseconds > 120_000_000 else { return }
+        guard now.uptimeNanoseconds &- lastVolumeAt.uptimeNanoseconds > 300_000_000 else { return }
         lastVolumeAt = now
         let key: HandlebarMediaKey = delta > 0 ? .volumeUp : .volumeDown
         onLog?(CWL("收到媒体键：{1}", [key.title]))
         _ = onEvent?(key.event)
+        restoreVolume()
+    }
+
+    /// Undo the level change so the next press is detectable again and the phone volume stays put.
+    private func restoreVolume() {
+        guard locksVolume, let slider = volumeSlider else { return }
+        restoringVolume = true
+        slider.value = pinnedVolume
+        lastVolume = pinnedVolume
+        lastVolumeAt = DispatchTime.now()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            guard let self else { return }
+            self.restoringVolume = false
+            self.lastVolume = AVAudioSession.sharedInstance().outputVolume
+        }
     }
 }
