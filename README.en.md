@@ -14,25 +14,6 @@ CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarP
 - Download `CarWithin-1.0.26-unsigned.ipa` and sign and install it with an IPA sideloading tool using your own signing setup. Follow any iOS prompts for developer trust or Developer Mode.
 - The minimum installation target is iOS/iPadOS 16.0 on arm64; iOS 15 is not supported. Same-device CarPlay, audio, and background behavior still need testing on iOS 16.x hardware. CarWithin uses private iOS interfaces. Compatibility depends on the device, OS version, and signing setup, and OS updates can affect it.
 
-## Cumulative updates from 1.0.6 to 1.0.26
-
-- Dashboard support: continued improvements for CFMOTO, ZXMOTO, ZEEHO, Ninebot, and Tailing output, including PXC size negotiation, remembering native dashboard resolution, dynamic bitrate based on the negotiated size, and separate CFMOTO/ZXMOTO options.
-- Connection and reconnection: added auto-start on launch and auto-join for dashboard Wi-Fi; improved reconnection after power-off, screen lock, and Wi-Fi recovery, with subnet checks, retry throttling, and a prominent connection status banner. An explicit Stop is never overridden by auto-reconnect.
-- Wi-Fi setup: multiple presets, automatic reading of the current Wi-Fi name (Precise Location required), automatic fill-in of a password previously saved by CarWithin, and a shortcut to system Wi-Fi settings that returns to the add-preset form. Wrong-password errors no longer repeatedly force re-entry, and Keychain background reads and hotspot cleanup are more reliable.
-- Stability: improved foreground/background rendering, encode queues, peak memory usage, and cache limits; fixed intermittent crashes caused by H.264 callbacks, frame-request handling, and cross-thread access.
-- Diagnostics: persistent logs, crash reports, and abnormal-exit detection, with options to view, copy, share, or clear diagnostic information.
-- Real-dashboard video and background behavior still require testing on the matching hardware; a successful build or simulated protocol test does not establish compatibility for every model.
-
-## What is new in 1.0.5
-
-- Added output profiles for ZEEHO SE+ 5/5.5-inch, AE2 Pro 5-inch, and CFMOTO 5/6.2-inch dashboards, with a reorganized output menu.
-- Added optional ANT BMS telemetry and battery cards, disabled by default.
-- Added English app and browser-receiver interfaces; some new dashboard messages still fall back to Chinese.
-- Improved saved Wi-Fi passwords, CarLife discovery and AirPlay recovery, and added supporter and contributor views.
-- Added Feedback & Suggestions between Diagnostics and experiments and About.
-
-The maintainer checked existing functionality for regressions. The new ZEEHO, CFMOTO and ANT BMS paths still need corresponding hardware testing by the maintainer; builds and simulated protocol tests do not establish compatibility with every model.
-
 ## Quick start
 
 1. **Use CarPlay on the iPhone.** Open CarWithin, save your Wi-Fi details in the app if prompted, and start CarPlay. Once the display appears, you can use touch controls or switch to fullscreen.
