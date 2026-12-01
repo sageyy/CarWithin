@@ -3155,6 +3155,13 @@ extension ReceiverViewController {
                 menu.addTarget(self, action: #selector(handlebarActionChanged(_:)), for: .valueChanged)
                 rows.append(.control(id.title, icon: (id.symbol, .systemTeal), menu))
 
+                // Double presses are recognised from the timing of the up/down key, so there is
+                // nothing to learn for them.
+                if id == .upDouble || id == .downDouble {
+                    rows.append(.info(CWL("由上/下键的双击节奏自动识别，无需学习。"), ""))
+                    continue
+                }
+
                 let matchSwitch = UISwitch()
                 matchSwitch.isOn = binding.signature?.matchPayload ?? true
                 matchSwitch.isEnabled = binding.signature != nil
@@ -3260,23 +3267,34 @@ extension ReceiverViewController {
     }
 
     /// The media channel is only opened while learning or while a media key is already bound, so
-    /// users who never learn those keys keep their normal now-playing app.
+    /// users who never learn those keys keep their normal now-playing app. Up/down double presses
+    /// ride on the same channel, because the dash reports them as volume keys.
     private func updateHandlebarMediaCapture() {
         let capture = HandlebarMediaCapture.shared
-        guard running, handlebarLearning != nil || HandlebarKeyStore.shared.hasMediaBinding else {
+        let store = HandlebarKeyStore.shared
+        guard running, handlebarLearning != nil || store.hasMediaBinding else {
             if capture.isRunning { capture.stop() }
             return
         }
         capture.onLog = { [weak self] in self?.log($0) }
         capture.onEvent = { [weak self] event in self?.handlebarMediaEvent(event) ?? false }
         capture.needsMediaSession = capture.takesOverSession
-            && (handlebarLearning != nil || HandlebarKeyStore.shared.hasExclusiveMediaBinding)
+            && (handlebarLearning != nil || store.hasExclusiveMediaBinding)
         if capture.isRunning { capture.refreshNowPlaying() } else { capture.start() }
     }
 
     private func handlebarMediaEvent(_ event: HandlebarKeyEvent) -> Bool {
         if consumeHandlebarLearning(event) { return true }
         guard let key = HandlebarMediaKey(command: event.command) else { return false }
+        // Double presses are produced by the capture channel itself, so they have no learned
+        // signature; 双击上键/双击下键 are their binding rows.
+        if let id = key.doublePressBinding {
+            let binding = HandlebarKeyStore.shared.binding(id)
+            guard binding.action != .none else { return true }
+            log(CWL("手把媒体键 {1} → {2}", [id.title, binding.action.title]))
+            performHandlebarAction(binding.action)
+            return true
+        }
         if let binding = HandlebarKeyStore.shared.match(event), binding.action != .none {
             log(CWL("手把媒体键 {1} → {2}", [binding.id.title, binding.action.title]))
             performHandlebarAction(binding.action)

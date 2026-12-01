@@ -126,6 +126,9 @@ enum HandlebarMediaKey: UInt8, CaseIterable {
     case previousTrack
     case volumeUp
     case volumeDown
+    /// Synthesised when the same volume key is pressed twice inside the double-press window.
+    case volumeUpDouble
+    case volumeDownDouble
 
     /// "MK" prefix keeps media events apart from real PXC command numbers.
     static let namespace: UInt32 = 0x4D4B_0000
@@ -146,6 +149,27 @@ enum HandlebarMediaKey: UInt8, CaseIterable {
         case .previousTrack: CWL("上一曲键")
         case .volumeUp: CWL("音量+键")
         case .volumeDown: CWL("音量-键")
+        case .volumeUpDouble: CWL("双击音量+键")
+        case .volumeDownDouble: CWL("双击音量-键")
+        }
+    }
+
+    /// The key this one turns into when pressed twice in a row.
+    var doublePressKey: HandlebarMediaKey? {
+        switch self {
+        case .volumeUp: .volumeUpDouble
+        case .volumeDown: .volumeDownDouble
+        default: nil
+        }
+    }
+
+    /// Double presses are synthesised by the capture channel, so they bind to a fixed key row
+    /// instead of a learned signature.
+    var doublePressBinding: HandlebarKeyID? {
+        switch self {
+        case .volumeUpDouble: .upDouble
+        case .volumeDownDouble: .downDouble
+        default: nil
         }
     }
 
@@ -155,7 +179,7 @@ enum HandlebarMediaKey: UInt8, CaseIterable {
         case .play, .pause, .togglePlayPause: .playPause
         case .nextTrack: .next
         case .previousTrack: .previous
-        case .volumeUp, .volumeDown: nil
+        case .volumeUp, .volumeDown, .volumeUpDouble, .volumeDownDouble: nil
         }
     }
 
@@ -227,6 +251,18 @@ final class HandlebarKeyStore {
             guard let binding = byID[id], let command = binding.signature?.command,
                   Self.rejectedCommands.contains(command) else { continue }
             byID[id] = HandlebarBinding(id: id, action: binding.action, signature: nil, updatedAt: nil)
+            cleaned = true
+        }
+        // Double presses are recognised from the volume keys, so an older build that stored the
+        // single volume key for 双击上键/双击下键 is rewritten to the synthesised gesture.
+        for id in [HandlebarKeyID.upDouble, .downDouble] {
+            guard let binding = byID[id], let key = binding.signature?.mediaKey,
+                  key == .volumeUp || key == .volumeDown else { continue }
+            let sameDirection = (id == .upDouble) == (key == .volumeUp)
+            let signature = sameDirection
+                ? key.doublePressKey.map { HandlebarKeySignature(command: $0.command, payloadPrefix: Data(), matchPayload: false) }
+                : nil
+            byID[id] = HandlebarBinding(id: id, action: binding.action, signature: signature, updatedAt: binding.updatedAt)
             cleaned = true
         }
         bindings = HandlebarKeyID.allCases.compactMap { byID[$0] }
@@ -324,6 +360,14 @@ final class HandlebarMediaCapture: NSObject {
     private var observingVolume = false
     private var lastVolume: Float?
     private var lastVolumeAt = DispatchTime(uptimeNanoseconds: 0)
+    /// One rocker detent can arrive as several rapid volume steps; anything inside this window is
+    /// still the same physical press.
+    private static let burstWindow: UInt64 = 180_000_000
+    /// The dash turns a double press into two volume steps, so the first press is held back briefly
+    /// to see whether a second one follows.
+    private static let doublePressWindow: TimeInterval = 0.35
+    private var pendingPress: (key: HandlebarMediaKey, work: DispatchWorkItem)?
+    private var publishedNowPlaying = false
     private(set) var isRunning = false
 
     /// Hardware volume keys cannot be intercepted, and once the phone hits minimum or maximum the
@@ -399,12 +443,9 @@ final class HandlebarMediaCapture: NSObject {
         center.previousTrackCommand.isEnabled = false
         stopObservingVolume()
         teardownVolumeControl()
+        cancelPendingPress()
         releaseAudioSession()
-        let title = MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPMediaItemPropertyTitle] as? String
-        if title == "CarWithin" {
-            MPNowPlayingInfoCenter.default().playbackState = .stopped
-            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
-        }
+        clearNowPlaying()
         onLog?(CWL("已停止接收媒体按键"))
     }
 
@@ -457,15 +498,11 @@ final class HandlebarMediaCapture: NSObject {
         keepAlivePlayer?.stop()
         keepAlivePlayer = nil
         NotificationCenter.default.removeObserver(self, name: AVAudioSession.interruptionNotification, object: nil)
+        clearNowPlaying()
         // Only undo what this channel changed; CarPlay audio may own the session otherwise.
         guard sessionHeld else { return }
         sessionHeld = false
         BackgroundKeepAlive.prefersMixWithOthers = true
-        let title = MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPMediaItemPropertyTitle] as? String
-        if title == "CarWithin" {
-            MPNowPlayingInfoCenter.default().playbackState = .stopped
-            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
-        }
         let session = AVAudioSession.sharedInstance()
         do {
             if BackgroundKeepAlive.holdsAudioSession {
@@ -506,6 +543,7 @@ final class HandlebarMediaCapture: NSObject {
 
     /// Re-published when the app returns to the foreground, because media apps claim it back.
     /// Holding now-playing is what makes iOS deliver these keys to CarWithin instead of the music app.
+    /// No title or artist is published: they only made CarPlay show a "CarWithin" banner.
     func refreshNowPlaying() {
         guard isRunning, needsMediaSession else { return }
         // The window can appear late (background start, PiP), so keep trying to host the volume view.
@@ -515,12 +553,22 @@ final class HandlebarMediaCapture: NSObject {
         if keepAlivePlayer == nil { holdAudioSession() }
         let session = AVAudioSession.sharedInstance()
         var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
-        info[MPMediaItemPropertyTitle] = "CarWithin"
-        info[MPMediaItemPropertyArtist] = CWL("手把按键接收")
+        info.removeValue(forKey: MPMediaItemPropertyTitle)
+        info.removeValue(forKey: MPMediaItemPropertyArtist)
+        info.removeValue(forKey: MPMediaItemPropertyAlbumTitle)
         info[MPNowPlayingInfoPropertyPlaybackRate] = 0
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         MPNowPlayingInfoCenter.default().playbackState = .playing
+        publishedNowPlaying = true
         onLog?(CWL("媒体按键通道已登记：音频类别 {1}", [session.category.rawValue]))
+    }
+
+    /// Gives now-playing back so nothing of ours stays listed in CarPlay.
+    private func clearNowPlaying() {
+        guard publishedNowPlaying else { return }
+        publishedNowPlaying = false
+        MPNowPlayingInfoCenter.default().playbackState = .stopped
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
     }
 
     private func registerCommands() {
@@ -645,26 +693,56 @@ final class HandlebarMediaCapture: NSObject {
         guard isRunning, !restoringVolume, let previous else { return }
         let delta = value - previous
         guard abs(delta) > 0.004 else { return }
-        // One rocker detent can arrive as several rapid steps; treat the burst as one press.
+        // Undoing our own level change reads back as a step towards the pinned level.
+        if locksVolume, volumeSlider != nil, abs(value - pinnedVolume) < 0.02 { return }
         let now = DispatchTime.now()
-        guard now.uptimeNanoseconds &- lastVolumeAt.uptimeNanoseconds > 300_000_000 else { return }
+        guard now.uptimeNanoseconds &- lastVolumeAt.uptimeNanoseconds > Self.burstWindow else { return }
         lastVolumeAt = now
         let key: HandlebarMediaKey = delta > 0 ? .volumeUp : .volumeDown
+        registerPress(key)
+        restoreVolume()
+    }
+
+    /// Two presses of the same key inside the window are a double press; a lone press is delivered
+    /// once the window closes.
+    private func registerPress(_ key: HandlebarMediaKey) {
+        if let pending = pendingPress {
+            pending.work.cancel()
+            pendingPress = nil
+            if pending.key == key, let double = key.doublePressKey {
+                deliver(double)
+                return
+            }
+            deliver(pending.key)
+        }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, let pending = self.pendingPress, pending.key == key else { return }
+            self.pendingPress = nil
+            self.deliver(key)
+        }
+        pendingPress = (key, work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.doublePressWindow, execute: work)
+    }
+
+    private func deliver(_ key: HandlebarMediaKey) {
         onLog?(CWL("收到媒体键：{1}", [key.title]))
         _ = onEvent?(key.event)
-        restoreVolume()
+    }
+
+    private func cancelPendingPress() {
+        pendingPress?.work.cancel()
+        pendingPress = nil
     }
 
     /// Undo the level change so the next press is detectable again and the phone volume stays put.
     private func restoreVolume() {
         guard locksVolume, let slider = volumeSlider else { return }
-        restoringVolume = true
+        // `restoringVolume` stays off here: the second press of a double press arrives long before
+        // the level settles, and the read-back of this write is caught by the pinned-level check.
         slider.value = pinnedVolume
         lastVolume = pinnedVolume
-        lastVolumeAt = DispatchTime.now()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-            guard let self else { return }
-            self.restoringVolume = false
+            guard let self, !self.restoringVolume else { return }
             self.lastVolume = AVAudioSession.sharedInstance().outputVolume
         }
     }

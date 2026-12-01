@@ -18957,6 +18957,57 @@
         }
       }
     },
+    "双击音量+键": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Double-press volume up key"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "双击音量+键"
+          }
+        }
+      }
+    },
+    "双击音量-键": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Double-press volume down key"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "双击音量-键"
+          }
+        }
+      }
+    },
+    "由上/下键的双击节奏自动识别，无需学习。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recognised from the rhythm of the up/down key; no learning needed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由上/下键的双击节奏自动识别，无需学习。"
+          }
+        }
+      }
+    },
     "开始接收媒体按键（音量与播放控制）": {
       "extractionState": "manual",
       "localizations": {
