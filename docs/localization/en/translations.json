@@ -16892,6 +16892,42 @@
       "scope": "native",
       "note": "",
       "kind": "literal"
+    },
+    {
+      "zh": "学习手把按键",
+      "en": "Learn handlebar key",
+      "sources": [],
+      "id": "HB031",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "请按下手把{1}。学习会捕获 PXC 控制/媒体和 iAP2 原始命令。",
+      "en": "Press the handlebar {1} now. Learning captures raw PXC control/media and iAP2 commands.",
+      "sources": [],
+      "id": "HB032",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "请先启动 CarPlay 并连接仪表，再按下手把{1}。",
+      "en": "Start CarPlay and connect the dashboard first, then press handlebar {1}.",
+      "sources": [],
+      "id": "HB033",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "手把按键学习已就绪：{1}，请按下实车按键",
+      "en": "Handlebar learning ready for {1}; press the key on the bike now",
+      "sources": [],
+      "id": "HB034",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
     }
   ]
 }

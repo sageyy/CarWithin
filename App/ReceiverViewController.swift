@@ -102,6 +102,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private let carButtonSwitch = UISwitch()
     private var handlebarLearning: HandlebarKeyID?
     private var handlebarNotice: String?
+    private weak var handlebarLearningAlert: UIAlertController?
     private let handlebarStatus = StatusLabel()
     private static let customVehicleIconKey = "customVehicleButtonPNG"
     private var customVehicleIcon: Data? { UserDefaults.standard.data(forKey: Self.customVehicleIconKey) }
@@ -804,13 +805,8 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             self.stop()
         }
         receiver.onHandlebarKey = { [weak self] event in
-            guard let self, let id = self.handlebarLearning else { return false }
-            HandlebarKeyStore.shared.learn(id, event: event)
-            self.handlebarLearning = nil
-            let signature = HandlebarKeyStore.shared.binding(id).signature?.display ?? ""
-            self.handlebarNotice = CWL("已学习 {1}：{2}", [id.title, signature])
-            self.reloadVisibleSettings()
-            return true
+            guard let self else { return false }
+            return self.consumeHandlebarLearning(event)
         }
         receiver.onNinebotState = { [weak self] message in
             guard let self, self.running, self.outputMode.ninebotMode != nil else { return }
@@ -914,6 +910,18 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             }
         }
         sameDevice.onLog = { [weak self] in self?.log($0) }
+        sameDevice.onRawMessage = { [weak self] message in
+            guard let self, self.handlebarLearning != nil else { return }
+            var payload = Data()
+            for parameter in message.parameters {
+                payload.append(UInt8(truncatingIfNeeded: parameter.id >> 8))
+                payload.append(UInt8(truncatingIfNeeded: parameter.id))
+                payload.append(parameter.value)
+            }
+            let event = HandlebarKeyEvent(command: UInt32(0x9000_0000) | UInt32(message.id),
+                                          identifier: 0, payload: payload)
+            _ = self.consumeHandlebarLearning(event)
+        }
         sameDevice.onFinished = { [weak self] message in
             self?.stop()
             self?.setStatus(message, tone: .warning)
@@ -3077,11 +3085,44 @@ extension ReceiverViewController {
         reloadVisibleSettings()
     }
 
+    @discardableResult
+    private func consumeHandlebarLearning(_ event: HandlebarKeyEvent) -> Bool {
+        guard let id = handlebarLearning else { return false }
+        let bytes = event.payload.prefix(16).map { String(format: "%02x", $0) }.joined()
+        log(String(format: "手把学习收到原始命令 0x%08x（%d 字节）载荷 %@",
+                   event.command, event.payload.count, bytes))
+        HandlebarKeyStore.shared.learn(id, event: event)
+        handlebarLearning = nil
+        handlebarLearningAlert?.dismiss(animated: true)
+        handlebarLearningAlert = nil
+        let signature = HandlebarKeyStore.shared.binding(id).signature?.display ?? ""
+        handlebarNotice = CWL("已学习 {1}：{2}", [id.title, signature])
+        reloadVisibleSettings()
+        return true
+    }
+
     private func beginHandlebarLearning(_ id: HandlebarKeyID) {
         handlebarLearning = id
         handlebarNotice = nil
         handlebarStatus.text = CWL("请按下手把{1}…", [id.title])
         reloadVisibleSettings()
+        log(CWL("手把按键学习已就绪：{1}，请按下实车按键", [id.title]))
+        let alert = UIAlertController(title: CWL("学习手把按键"),
+                                      message: running
+                                          ? CWL("请按下手把{1}。学习会捕获 PXC 控制/媒体和 iAP2 原始命令。", [id.title])
+                                          : CWL("请先启动 CarPlay 并连接仪表，再按下手把{1}。", [id.title]),
+                                      preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: CWL("取消"), style: .cancel) { [weak self] _ in
+            guard let self else { return }
+            if self.handlebarLearning == id {
+                self.handlebarLearning = nil
+                self.handlebarNotice = nil
+                self.reloadVisibleSettings()
+            }
+            self.handlebarLearningAlert = nil
+        })
+        handlebarLearningAlert = alert
+        (settingsNavigation ?? self).present(alert, animated: true)
     }
 
     fileprivate func vehiclePage() -> SettingsPageController {

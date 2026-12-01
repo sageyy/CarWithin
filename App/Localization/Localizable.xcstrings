@@ -18633,6 +18633,74 @@
           }
         }
       }
+    },
+    "学习手把按键": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Learn handlebar key"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "学习手把按键"
+          }
+        }
+      }
+    },
+    "请按下手把{1}。学习会捕获 PXC 控制/媒体和 iAP2 原始命令。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press the handlebar {1} now. Learning captures raw PXC control/media and iAP2 commands."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请按下手把{1}。学习会捕获 PXC 控制/媒体和 iAP2 原始命令。"
+          }
+        }
+      }
+    },
+    "请先启动 CarPlay 并连接仪表，再按下手把{1}。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start CarPlay and connect the dashboard first, then press handlebar {1}."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先启动 CarPlay 并连接仪表，再按下手把{1}。"
+          }
+        }
+      }
+    },
+    "手把按键学习已就绪：{1}，请按下实车按键": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handlebar learning ready for {1}; press the key on the bike now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手把按键学习已就绪：{1}，请按下实车按键"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

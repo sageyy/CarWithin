@@ -46,6 +46,7 @@ final class PxcConnection: @unchecked Sendable {
     private let identityProvider: () throws -> TailingIdentity
     private let log: (String) -> Void
     private let onControlEvent: (TailingProtocol.Control) -> Void
+    private let onAuxiliaryEvent: (TailingProtocol.Auxiliary) -> Void
 
     private let condition = NSCondition()
     private var resources: [TailingSocket] = []
@@ -65,7 +66,8 @@ final class PxcConnection: @unchecked Sendable {
     init(localIP: String, targetIP: String, phone: TailingPhoneInfo, dashboard: String,
          identityProvider: @escaping () throws -> TailingIdentity = TailingIdentity.load,
          log: @escaping (String) -> Void,
-         onControlEvent: @escaping (TailingProtocol.Control) -> Void = { _ in }) {
+         onControlEvent: @escaping (TailingProtocol.Control) -> Void = { _ in },
+         onAuxiliaryEvent: @escaping (TailingProtocol.Auxiliary) -> Void = { _ in }) {
         self.localIP = localIP
         self.targetIP = targetIP
         self.phone = phone
@@ -73,6 +75,7 @@ final class PxcConnection: @unchecked Sendable {
         self.identityProvider = identityProvider
         self.log = log
         self.onControlEvent = onControlEvent
+        self.onAuxiliaryEvent = onAuxiliaryEvent
     }
 
     /// 仪表在媒体配置里要求的实际编码尺寸（已按 16 对齐）。
@@ -339,8 +342,11 @@ final class PxcConnection: @unchecked Sendable {
             condition.broadcast()
             condition.unlock()
         default:
-            log(String(format: "\(dashboard) 媒体通道 TCP%d 未命名命令 %d（%d 字节）",
-                       Int(port), Int(request.command), request.payload.count))
+            onAuxiliaryEvent(request)
+            let sample = request.payload.prefix(16).map { String(format: "%02x", $0) }.joined()
+            log(String(format: "\(dashboard) 媒体通道 TCP%d 未命名命令 %d（%d 字节）载荷 %@%@",
+                       Int(port), Int(request.command), request.payload.count, sample,
+                       request.payload.count > 16 ? "…" : ""))
         }
     }
 

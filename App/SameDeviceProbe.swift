@@ -22,6 +22,8 @@ final class SameDeviceProbe {
     var onLog: ((String) -> Void)?
     var onFinished: ((String) -> Void)?
     var onStage: ((String) -> Void)?
+    /// Every parsed iAP2 control message, including ones this session does not otherwise handle.
+    var onRawMessage: ((IAP2Message) -> Void)?
 
     func start(configuration: ReceiverConfiguration, identity: AccessoryIdentity, expectsLocalControl: Bool = true) {
         stop(); active = true; self.identity = identity; self.configuration = configuration
@@ -114,6 +116,7 @@ final class SameDeviceProbe {
     private func handle(_ message: IAP2Message) throws {
         guard let identity, let configuration else { return }
         onLog?(String(format: CWL("收到 iAP2 消息 0x%04X"), message.id))
+        onRawMessage?(message)
         switch message.id {
         case 0xaa00:
             try send(IAP2Message(id: 0xaa01, parameters: [IAP2Parameter(id: 0, value: identity.certificateChain)]))

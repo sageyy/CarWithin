@@ -87,7 +87,7 @@ final class CfmotoOutput {
                requestKeyframe: @escaping () -> Void,
                onMediaSize: @escaping (Int, Int) -> Void,
                onConnectionFailed: @escaping () -> Void,
-               onKeyEvent: @escaping (UInt32, UInt32, Data) -> Void) {
+               onKeyEvent: @escaping (HandlebarKeyEvent) -> Void) {
         stop()
         let next = Session(queue: queue, localAddress: localAddress, targetAddress: targetAddress,
                            phone: phone, profile: profile,
@@ -157,7 +157,7 @@ final class CfmotoOutput {
              profile: CfmotoProfile, onState: @escaping (String) -> Void, onLog: @escaping (String) -> Void,
              requestKeyframe: @escaping () -> Void, onMediaSize: @escaping (Int, Int) -> Void,
              onConnectionFailed: @escaping () -> Void,
-             onKeyEvent: @escaping (UInt32, UInt32, Data) -> Void) {
+             onKeyEvent: @escaping (HandlebarKeyEvent) -> Void) {
             self.queue = queue
             self.profile = profile
             self.encodeWidth = profile.pxcWidth
@@ -166,7 +166,15 @@ final class CfmotoOutput {
             self.connection = PxcConnection(localIP: localAddress, targetIP: targetAddress,
                                             phone: phone, dashboard: profile.label, log: onLog,
                                             onControlEvent: { request in
-                                                onKeyEvent(request.command, request.identifier, request.payload)
+                                                onKeyEvent(HandlebarKeyEvent(command: request.command,
+                                                                             identifier: request.identifier,
+                                                                             payload: request.payload))
+                                            },
+                                            onAuxiliaryEvent: { request in
+                                                onKeyEvent(HandlebarKeyEvent(
+                                                    command: UInt32(0x8000_0000) | UInt32(request.command),
+                                                    identifier: request.token,
+                                                    payload: request.payload))
                                             })
             self.onState = onState
             self.onLog = onLog

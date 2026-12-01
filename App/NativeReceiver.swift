@@ -174,9 +174,8 @@ final class NativeReceiver {
                                  guard let self, !self.stopping else { return }
                                  DispatchQueue.main.async { self.onCfmotoConnectionFailed?() }
                              },
-                             onKeyEvent: { [weak self] command, identifier, payload in
+                             onKeyEvent: { [weak self] event in
                                  guard let self else { return }
-                                 let event = HandlebarKeyEvent(command: command, identifier: identifier, payload: payload)
                                  DispatchQueue.main.async { self.handleHandlebarKey(event) }
                              })
             }
@@ -598,6 +597,11 @@ final class NativeReceiver {
             if let command = try PropertyListSerialization.propertyList(from: request.body, format: nil) as? [String: Any] {
                 let type = command["type"] as? String ?? CWL("未知")
                 log(CWL("CarPlay 命令：{1}；字段：{2}", [String(describing: type), String(describing: command.keys.sorted().joined(separator: ", "))]))
+                var signature = Data(type.utf8)
+                signature.append(0)
+                for key in command.keys.sorted() { signature.append(Data(key.utf8)); signature.append(0) }
+                let event = HandlebarKeyEvent(command: UInt32(0xA000_0000), identifier: 0, payload: signature)
+                DispatchQueue.main.async { [weak self] in self?.handleHandlebarKey(event) }
                 if type == "requestUI" {
                     let url = (command["params"] as? [String: Any])?["url"] as? String
                     // "videoplayback:" is the parked-video player, which CarWithin does not offer.
