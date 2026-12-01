@@ -582,10 +582,17 @@ final class HandlebarMediaCapture: NSObject {
         for (command, key) in pairs {
             command.isEnabled = true
             let target = command.addTarget { [weak self] _ in
-                DispatchQueue.main.async {
-                    guard let self, self.isRunning else { return }
-                    self.onLog?(CWL("收到媒体键：{1}", [key.title]))
-                    _ = self.onEvent?(key.event)
+                guard let self else { return .success }
+                // Media commands usually arrive on the main thread already; skipping the extra hop
+                // keeps the handlebar → CarPlay action as short as possible.
+                let handle: () -> Void = {
+                    guard self.isRunning else { return }
+                    self.deliver(key)
+                }
+                if Thread.isMainThread {
+                    handle()
+                } else {
+                    DispatchQueue.main.async(execute: handle)
                 }
                 return .success
             }
@@ -725,8 +732,9 @@ final class HandlebarMediaCapture: NSObject {
     }
 
     private func deliver(_ key: HandlebarMediaKey) {
-        onLog?(CWL("收到媒体键：{1}", [key.title]))
+        // Send first, log second: the log write and NSLog must not sit on the action's critical path.
         _ = onEvent?(key.event)
+        onLog?(CWL("收到媒体键：{1}", [key.title]))
     }
 
     private func cancelPendingPress() {

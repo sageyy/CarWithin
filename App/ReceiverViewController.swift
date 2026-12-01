@@ -3291,13 +3291,13 @@ extension ReceiverViewController {
         if let id = key.doublePressBinding {
             let binding = HandlebarKeyStore.shared.binding(id)
             guard binding.action != .none else { return true }
-            log(CWL("手把媒体键 {1} → {2}", [id.title, binding.action.title]))
             performHandlebarAction(binding.action)
+            log(CWL("手把媒体键 {1} → {2}", [id.title, binding.action.title]))
             return true
         }
         if let binding = HandlebarKeyStore.shared.match(event), binding.action != .none {
-            log(CWL("手把媒体键 {1} → {2}", [binding.id.title, binding.action.title]))
             performHandlebarAction(binding.action)
+            log(CWL("手把媒体键 {1} → {2}", [binding.id.title, binding.action.title]))
             return true
         }
         // An unbound key keeps doing what it always did; volume keys are observe-only.
