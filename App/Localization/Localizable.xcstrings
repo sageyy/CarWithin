@@ -19432,6 +19432,244 @@
           }
         }
       }
+    },
+    "双击上键": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Double-press up"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "双击上键"
+          }
+        }
+      }
+    },
+    "双击下键": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Double-press down"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "双击下键"
+          }
+        }
+      }
+    },
+    "已填入仪表 Wi-Fi“{1}”，请输入密码后点“保存”。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filled in the instrument Wi-Fi “{1}”; enter the password and tap Save."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已填入仪表 Wi-Fi“{1}”，请输入密码后点“保存”。"
+          }
+        }
+      }
+    },
+    "跳过媒体会话接管：CarPlay 音频正在输出": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skipped media session takeover: CarPlay audio is streaming"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳过媒体会话接管：CarPlay 音频正在输出"
+          }
+        }
+      }
+    },
+    "已接管媒体会话：其它音频{1}播放": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Media session taken over; other audio {1} playing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已接管媒体会话：其它音频{1}播放"
+          }
+        }
+      }
+    },
+    "释放媒体会话失败：{1}": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to release the media session: {1}"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "释放媒体会话失败：{1}"
+          }
+        }
+      }
+    },
+    "媒体会话被打断：按键暂时交给其它播放器": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Media session interrupted: keys go to the other player for now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "媒体会话被打断：按键暂时交给其它播放器"
+          }
+        }
+      }
+    },
+    "媒体会话打断结束": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Media session interruption ended"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "媒体会话打断结束"
+          }
+        }
+      }
+    },
+    "默认动作不会响应任何命令；学习后才会绑定实车按键。上/下键单击在手机上表现为音量键，双击为上一曲/下一曲，SET 键为播放/暂停键，学习时请按对应手势。若同一个命令代表多个按键，请保持“负载匹配”开启；若命令载荷每次都变化，请关闭它。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing responds until a key is learned. On the iPhone a single up/down press is a volume key, a double press is previous/next track, and SET is play/pause, so learn each gesture separately. Keep payload matching on when one command carries several keys; turn it off when the payload changes every time."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认动作不会响应任何命令；学习后才会绑定实车按键。上/下键单击在手机上表现为音量键，双击为上一曲/下一曲，SET 键为播放/暂停键，学习时请按对应手势。若同一个命令代表多个按键，请保持“负载匹配”开启；若命令载荷每次都变化，请关闭它。"
+          }
+        }
+      }
+    },
+    "媒体按键接管": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Media key takeover"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "媒体按键接管"
+          }
+        }
+      }
+    },
+    "开启后 CarWithin 独占媒体会话，播放/暂停和上一曲/下一曲才会交给本 App，代价是手机会暂停正在播放的音乐；关闭后手机音乐照常播放，但这些键会继续被音乐 App 拿走。音量键不受影响。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When on, CarWithin holds the media session exclusively so play/pause and previous/next reach this app, at the cost of pausing whatever the phone was playing. When off, phone audio keeps playing but the music app takes those keys. Volume keys are unaffected."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启后 CarWithin 独占媒体会话，播放/暂停和上一曲/下一曲才会交给本 App，代价是手机会暂停正在播放的音乐；关闭后手机音乐照常播放，但这些键会继续被音乐 App 拿走。音量键不受影响。"
+          }
+        }
+      }
+    },
+    "接管媒体按键": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take over media keys"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接管媒体按键"
+          }
+        }
+      }
+    },
+    "已接管媒体按键": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Media keys taken over"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已接管媒体按键"
+          }
+        }
+      }
+    },
+    "已停止接管媒体按键": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Media key takeover stopped"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停止接管媒体按键"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

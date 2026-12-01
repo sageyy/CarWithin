@@ -77,6 +77,8 @@ final class CarPlayAudio {
     private static let renderQueue = DispatchQueue(label: "TDSCarKit.audio", qos: .userInteractive)
     // Audio decoding never blocks the video/RTSP queue. All streams share this queue.
     private static var playingStreams = 0
+    /// True while CarPlay audio is actually rendering. Taking over the shared session then would cut it.
+    static var isStreamingAudio: Bool { playingStreams > 0 }
     #if os(iOS)
     private static var hasSpeakerOverride = false
     #endif

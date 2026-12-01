@@ -1785,9 +1785,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             self.fetchingNetwork = false
             self.log("WiFi检测超时")
             if requestPermission {
-                if let name = self.prefillRememberedInstrumentWiFi() {
-                    self.passwordStatus.text = CWL("读取 Wi-Fi 名称超时，已填入上次的仪表 Wi-Fi“{1}”，请确认密码。", [name])
-                } else {
+                if !self.prefillRememberedInstrumentWiFi() {
                     self.passwordStatus.text = CWL("读取 Wi-Fi 名称超时，请确认已连接 Wi-Fi 并允许定位权限。")
                 }
                 self.reloadVisibleSettings()
@@ -1803,9 +1801,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
                 var shouldReload = requestPermission
                 guard let network else {
                     if requestPermission {
-                        if let name = self.prefillRememberedInstrumentWiFi() {
-                            self.passwordStatus.text = CWL("无法读取当前 Wi-Fi，已填入上次的仪表 Wi-Fi“{1}”，请确认密码。", [name])
-                        } else {
+                        if !self.prefillRememberedInstrumentWiFi() {
                             self.passwordStatus.text = CWL("无法读取 Wi-Fi 名称：请把定位设为“精确位置”，或手动填写。")
                         }
                         self.reloadVisibleSettings()
@@ -1817,6 +1813,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
                     if self.passwordField.text?.isEmpty == true, !self.openNetworkSwitch.isOn,
                        self.passwordStatus.text?.isEmpty != false {
                         self.passwordStatus.text = CWL("已读取 Wi-Fi 名称“{1}”。iOS 不允许读取系统已保存的密码，请首次输入一次，之后会自动回填。", [network.ssid])
+                        self.passwordField.becomeFirstResponder()
                         shouldReload = true
                     }
                 }
@@ -1826,13 +1823,19 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     }
     /// iOS hides the SSID when precise location or the Wi-Fi-info entitlement is missing, but the
     /// instrument reported its hotspot name when CarPlay last connected, so the form can still be filled.
-    private func prefillRememberedInstrumentWiFi() -> String? {
-        guard (ssidField.text ?? "").isEmpty, let name = WiFiPresetStore.lastInstrumentName else { return nil }
+    /// Returns true when a name was filled and the password prompt was shown.
+    @discardableResult
+    private func prefillRememberedInstrumentWiFi() -> Bool {
+        guard (ssidField.text ?? "").isEmpty, let name = WiFiPresetStore.lastInstrumentName else { return false }
         ssidField.text = name
         loadWiFiPassword()
         refreshNetworkSummary()
         log("WiFi检测回退：使用上次仪表 Wi-Fi 名称 \(name)")
-        return name
+        if (passwordField.text ?? "").isEmpty, !openNetworkSwitch.isOn {
+            passwordStatus.text = CWL("已填入仪表 Wi-Fi“{1}”，请输入密码后点“保存”。", [name])
+            passwordField.becomeFirstResponder()
+        }
+        return true
     }
     private func scheduleWiFiDetectionRetries() {
         wifiRetryGeneration += 1
@@ -3178,8 +3181,14 @@ extension ReceiverViewController {
             let volumeLock = UISwitch()
             volumeLock.isOn = HandlebarMediaCapture.shared.locksVolume
             volumeLock.addTarget(self, action: #selector(handlebarVolumeLockChanged(_:)), for: .valueChanged)
+            let mediaSession = UISwitch()
+            mediaSession.isOn = HandlebarMediaCapture.shared.takesOverSession
+            mediaSession.addTarget(self, action: #selector(handlebarMediaSessionChanged(_:)), for: .valueChanged)
             return [
-                SettingsSection(CWL("按键映射"), footer: CWL("默认动作不会响应任何命令；学习后才会绑定实车按键。若同一个命令代表多个按键，请保持“负载匹配”开启；若命令载荷每次都变化，请关闭它。"), rows),
+                SettingsSection(CWL("按键映射"), footer: CWL("默认动作不会响应任何命令；学习后才会绑定实车按键。上/下键单击在手机上表现为音量键，双击为上一曲/下一曲，SET 键为播放/暂停键，学习时请按对应手势。若同一个命令代表多个按键，请保持“负载匹配”开启；若命令载荷每次都变化，请关闭它。"), rows),
+                SettingsSection(CWL("媒体按键接管"), footer: CWL("开启后 CarWithin 独占媒体会话，播放/暂停和上一曲/下一曲才会交给本 App，代价是手机会暂停正在播放的音乐；关闭后手机音乐照常播放，但这些键会继续被音乐 App 拿走。音量键不受影响。"), [
+                    .control(CWL("接管媒体按键"), mediaSession)
+                ]),
                 SettingsSection(CWL("媒体音量"), footer: CWL("手把上下键在 iPhone 上只表现为音量键。开启屏蔽后手机音量固定在中点，按键只操作 CarPlay；关闭后手机音量会随按键变化，且到最低或最高时按键不再生效。"), [
                     .control(CWL("屏蔽音量键的影响"), volumeLock)
                 ]),
@@ -3222,6 +3231,13 @@ extension ReceiverViewController {
         reloadVisibleSettings()
     }
 
+    @objc private func handlebarMediaSessionChanged(_ sender: UISwitch) {
+        HandlebarMediaCapture.shared.takesOverSession = sender.isOn
+        handlebarNotice = sender.isOn ? CWL("已接管媒体按键") : CWL("已停止接管媒体按键")
+        updateHandlebarMediaCapture()
+        reloadVisibleSettings()
+    }
+
     @discardableResult
     private func consumeHandlebarLearning(_ event: HandlebarKeyEvent) -> Bool {
         guard let id = handlebarLearning, !HandlebarKeyStore.isSessionEvent(event) else { return false }
@@ -3253,7 +3269,8 @@ extension ReceiverViewController {
         }
         capture.onLog = { [weak self] in self?.log($0) }
         capture.onEvent = { [weak self] event in self?.handlebarMediaEvent(event) ?? false }
-        capture.needsPlayPauseSession = handlebarLearning != nil || HandlebarKeyStore.shared.hasPlayPauseBinding
+        capture.needsMediaSession = capture.takesOverSession
+            && (handlebarLearning != nil || HandlebarKeyStore.shared.hasExclusiveMediaBinding)
         if capture.isRunning { capture.refreshNowPlaying() } else { capture.start() }
     }
 

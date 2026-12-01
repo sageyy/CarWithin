@@ -5,8 +5,9 @@ import UIKit
 
 /// Physical keys exposed by instrument handlebars. The first four are the CFMOTO layout;
 /// the rest are present on dashboards with a full D-pad and a separate confirm key.
+/// Double presses are separate signals because the dash turns them into track keys.
 enum HandlebarKeyID: String, CaseIterable, Codable, Identifiable {
-    case up, down, left, right, back, confirm, set
+    case up, down, upDouble, downDouble, left, right, back, confirm, set
 
     var id: String { rawValue }
 
@@ -14,6 +15,8 @@ enum HandlebarKeyID: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .up: CWL("上键")
         case .down: CWL("下键")
+        case .upDouble: CWL("双击上键")
+        case .downDouble: CWL("双击下键")
         case .left: CWL("左键")
         case .right: CWL("右键")
         case .back: CWL("返回键")
@@ -26,6 +29,8 @@ enum HandlebarKeyID: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .up: "chevron.up"
         case .down: "chevron.down"
+        case .upDouble: "chevron.up.2"
+        case .downDouble: "chevron.down.2"
         case .left: "chevron.left"
         case .right: "chevron.right"
         case .back: "arrow.uturn.backward"
@@ -235,6 +240,7 @@ final class HandlebarKeyStore {
     static func defaultBindings() -> [HandlebarBinding] {
         let actions: [HandlebarKeyID: HandlebarKeyAction] = [
             .up: .knobPrevious, .down: .knobNext,
+            .upDouble: .previous, .downDouble: .next,
             .left: .previous, .right: .next,
             .back: .back, .confirm: .select, .set: .select
         ]
@@ -249,11 +255,12 @@ final class HandlebarKeyStore {
         bindings.contains { $0.signature?.mediaKey != nil }
     }
 
-    /// Play/pause keys need CarWithin to hold the Now Playing slot; volume keys do not.
-    var hasPlayPauseBinding: Bool {
+    /// Play/pause and track keys need CarWithin to hold the session; volume keys do not.
+    var hasExclusiveMediaBinding: Bool {
         bindings.contains { binding in
-            switch binding.signature?.mediaKey {
-            case .play, .pause, .togglePlayPause: true
+            guard let key = binding.signature?.mediaKey else { return false }
+            switch key {
+            case .play, .pause, .togglePlayPause, .nextTrack, .previousTrack: true
             default: false
             }
         }
@@ -338,17 +345,31 @@ final class HandlebarMediaCapture: NSObject {
     private var volumeHost: MPVolumeView?
     private var volumeSlider: UISlider?
     private var keepAlivePlayer: AVAudioPlayer?
+    private var watchdog: Timer?
+    private var sessionHeld = false
     private var restoringVolume = false
     private var pinnedVolumeApplied = false
 
     var onLog: ((String) -> Void)?
     /// Returns true when the event was used; unbound media keys keep their normal behaviour.
     var onEvent: ((HandlebarKeyEvent) -> Bool)?
-    /// Play/pause keys need the audio session; volume keys are observed either way.
-    var needsPlayPauseSession = false {
+    /// Play/pause and track keys only reach an app that holds the session exclusively. Mixing a
+    /// silent loop is not enough: iOS keeps handing those commands to the music app. So the channel
+    /// takes the session while it is needed and gives it back afterwards, which also pauses whatever
+    /// the phone was playing, hence the switch.
+    private static let sessionKey = "handlebarMediaSession_v1"
+    var takesOverSession: Bool {
+        get {
+            guard let stored = UserDefaults.standard.object(forKey: Self.sessionKey) as? Bool else { return true }
+            return stored
+        }
+        set { UserDefaults.standard.set(newValue, forKey: Self.sessionKey) }
+    }
+    /// Set by the controller: true while learning or while a play/pause/track key is bound.
+    var needsMediaSession = false {
         didSet {
-            guard isRunning, needsPlayPauseSession != oldValue else { return }
-            if needsPlayPauseSession { holdAudioSession() } else { releaseAudioSession() }
+            guard isRunning, needsMediaSession != oldValue else { return }
+            if needsMediaSession { holdAudioSession() } else { releaseAudioSession() }
         }
     }
 
@@ -357,7 +378,7 @@ final class HandlebarMediaCapture: NSObject {
         guard !isRunning else { return }
         isRunning = true
         registerCommands()
-        if needsPlayPauseSession { holdAudioSession() }
+        if needsMediaSession { holdAudioSession() }
         prepareVolumeControl()
         startObservingVolume()
         pinVolumeIfLocked()
@@ -387,30 +408,85 @@ final class HandlebarMediaCapture: NSObject {
         onLog?(CWL("已停止接收媒体按键"))
     }
 
-    /// Play/pause only reaches an app that is actually playing audio, so a silent loop is kept while
-    /// the channel is open. Without it a paused music app keeps the Now Playing slot and SET goes there.
+    /// Play/pause and track keys only reach an app that holds the session exclusively. A mixing
+    /// silent loop is not enough: iOS keeps handing those commands to the music app. So the channel
+    /// takes the session while it is open, and gives it back when it closes.
     private func holdAudioSession() {
         guard keepAlivePlayer == nil else { return }
+        guard !CarPlayAudio.isStreamingAudio else {
+            onLog?(CWL("跳过媒体会话接管：CarPlay 音频正在输出"))
+            return
+        }
+        BackgroundKeepAlive.prefersMixWithOthers = false
         do {
             let session = AVAudioSession.sharedInstance()
-            if session.category != .playback && session.category != .playAndRecord {
-                try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
-            }
+            try session.setCategory(.playback, mode: .default, options: [])
             try session.setActive(true)
             let player = try AVAudioPlayer(data: Self.silentWave())
             player.numberOfLoops = -1
             player.volume = 1
             _ = player.play()
+            sessionHeld = true
             keepAlivePlayer = player
-            onLog?(CWL("已启用媒体会话：其它音频{1}播放", [session.isOtherAudioPlaying ? "正在" : "未"]))
+            NotificationCenter.default.addObserver(self, selector: #selector(handleInterruption(_:)),
+                                                  name: AVAudioSession.interruptionNotification, object: nil)
+            startMediaWatchdog()
+            onLog?(CWL("已接管媒体会话：其它音频{1}播放", [session.isOtherAudioPlaying ? "正在" : "未"]))
         } catch {
+            BackgroundKeepAlive.prefersMixWithOthers = true
             onLog?(CWL("无法占用媒体会话：{1}", [error.localizedDescription]))
         }
     }
 
+    /// Route changes and the keep-alive player can stop the silent loop; without playback iOS stops
+    /// treating CarWithin as the media app and the keys go back to the music app.
+    private func startMediaWatchdog() {
+        guard watchdog == nil else { return }
+        let timer = Timer(timeInterval: 3, repeats: true) { [weak self] _ in
+            guard let self, self.isRunning, self.needsMediaSession else { return }
+            guard let player = self.keepAlivePlayer, !player.isPlaying else { return }
+            if player.play() { self.onLog?(CWL("媒体会话静音播放已恢复")) }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        watchdog = timer
+    }
+
     private func releaseAudioSession() {
+        watchdog?.invalidate()
+        watchdog = nil
         keepAlivePlayer?.stop()
         keepAlivePlayer = nil
+        NotificationCenter.default.removeObserver(self, name: AVAudioSession.interruptionNotification, object: nil)
+        // Only undo what this channel changed; CarPlay audio may own the session otherwise.
+        guard sessionHeld else { return }
+        sessionHeld = false
+        BackgroundKeepAlive.prefersMixWithOthers = true
+        let title = MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPMediaItemPropertyTitle] as? String
+        if title == "CarWithin" {
+            MPNowPlayingInfoCenter.default().playbackState = .stopped
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        }
+        let session = AVAudioSession.sharedInstance()
+        do {
+            if BackgroundKeepAlive.holdsAudioSession {
+                // Never leave the keep-alive player holding exclusive focus.
+                try session.setCategory(.playback, mode: session.mode, options: session.categoryOptions.union(.mixWithOthers))
+            } else if session.category == .playback {
+                try session.setActive(false, options: [.notifyOthersOnDeactivation])
+            }
+        } catch {
+            onLog?(CWL("释放媒体会话失败：{1}", [error.localizedDescription]))
+        }
+    }
+
+    @objc private func handleInterruption(_ note: Notification) {
+        guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+              let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+        switch type {
+        case .began: onLog?(CWL("媒体会话被打断：按键暂时交给其它播放器"))
+        case .ended: onLog?(CWL("媒体会话打断结束"))
+        @unknown default: break
+        }
     }
 
     /// One second of 8 kHz mono 16-bit silence with a minimal WAV header.
@@ -431,10 +507,12 @@ final class HandlebarMediaCapture: NSObject {
     /// Re-published when the app returns to the foreground, because media apps claim it back.
     /// Holding now-playing is what makes iOS deliver these keys to CarWithin instead of the music app.
     func refreshNowPlaying() {
-        guard isRunning else { return }
+        guard isRunning, needsMediaSession else { return }
         // The window can appear late (background start, PiP), so keep trying to host the volume view.
         prepareVolumeControl()
         pinVolumeIfLocked()
+        // The takeover is skipped while CarPlay audio streams, so retry it on every refresh.
+        if keepAlivePlayer == nil { holdAudioSession() }
         let session = AVAudioSession.sharedInstance()
         var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
         info[MPMediaItemPropertyTitle] = "CarWithin"

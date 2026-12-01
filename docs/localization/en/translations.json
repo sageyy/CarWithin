@@ -17315,6 +17315,132 @@
       "scope": "native",
       "note": "",
       "kind": "literal"
+    },
+    {
+      "zh": "双击上键",
+      "en": "Double-press up",
+      "sources": [],
+      "id": "HB078",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "双击下键",
+      "en": "Double-press down",
+      "sources": [],
+      "id": "HB079",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "已填入仪表 Wi-Fi“{1}”，请输入密码后点“保存”。",
+      "en": "Filled in the instrument Wi-Fi “{1}”; enter the password and tap Save.",
+      "sources": [],
+      "id": "HB080",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "跳过媒体会话接管：CarPlay 音频正在输出",
+      "en": "Skipped media session takeover: CarPlay audio is streaming",
+      "sources": [],
+      "id": "HB081",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "已接管媒体会话：其它音频{1}播放",
+      "en": "Media session taken over; other audio {1} playing",
+      "sources": [],
+      "id": "HB082",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "释放媒体会话失败：{1}",
+      "en": "Failed to release the media session: {1}",
+      "sources": [],
+      "id": "HB083",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "媒体会话被打断：按键暂时交给其它播放器",
+      "en": "Media session interrupted: keys go to the other player for now",
+      "sources": [],
+      "id": "HB084",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "媒体会话打断结束",
+      "en": "Media session interruption ended",
+      "sources": [],
+      "id": "HB085",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "默认动作不会响应任何命令；学习后才会绑定实车按键。上/下键单击在手机上表现为音量键，双击为上一曲/下一曲，SET 键为播放/暂停键，学习时请按对应手势。若同一个命令代表多个按键，请保持“负载匹配”开启；若命令载荷每次都变化，请关闭它。",
+      "en": "Nothing responds until a key is learned. On the iPhone a single up/down press is a volume key, a double press is previous/next track, and SET is play/pause, so learn each gesture separately. Keep payload matching on when one command carries several keys; turn it off when the payload changes every time.",
+      "sources": [],
+      "id": "HB086",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "媒体按键接管",
+      "en": "Media key takeover",
+      "sources": [],
+      "id": "HB087",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "开启后 CarWithin 独占媒体会话，播放/暂停和上一曲/下一曲才会交给本 App，代价是手机会暂停正在播放的音乐；关闭后手机音乐照常播放，但这些键会继续被音乐 App 拿走。音量键不受影响。",
+      "en": "When on, CarWithin holds the media session exclusively so play/pause and previous/next reach this app, at the cost of pausing whatever the phone was playing. When off, phone audio keeps playing but the music app takes those keys. Volume keys are unaffected.",
+      "sources": [],
+      "id": "HB088",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "接管媒体按键",
+      "en": "Take over media keys",
+      "sources": [],
+      "id": "HB089",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "已接管媒体按键",
+      "en": "Media keys taken over",
+      "sources": [],
+      "id": "HB090",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
+    },
+    {
+      "zh": "已停止接管媒体按键",
+      "en": "Media key takeover stopped",
+      "sources": [],
+      "id": "HB091",
+      "scope": "native",
+      "note": "",
+      "kind": "literal"
     }
   ]
 }

@@ -36,6 +36,15 @@ final class BackgroundKeepAlive {
     }
     private static func setHolding(_ value: Bool) { lock.lock(); holding = value; lock.unlock() }
 
+    private static let preferenceLock = NSLock()
+    private static var mixing = true
+    /// Handlebar media keys need the session exclusively; mixing would let the music app keep them.
+    /// Turning this off keeps a later revive from downgrading the category back to mixWithOthers.
+    static var prefersMixWithOthers: Bool {
+        get { preferenceLock.lock(); defer { preferenceLock.unlock() }; return mixing }
+        set { preferenceLock.lock(); mixing = newValue; preferenceLock.unlock() }
+    }
+
     @discardableResult
     func start() -> Bool {
         guard !isRunning else { return true }
@@ -100,9 +109,10 @@ final class BackgroundKeepAlive {
             if reason == nil {
                 onLog?(CWL("后台保持准备：类别 {1}，模式 {2}，选项 {3}，路由 {4}", [String(describing: session.category.rawValue), String(describing: session.mode.rawValue), String(describing: session.categoryOptions.rawValue), String(describing: session.currentRoute.outputs.map { $0.portType.rawValue }.joined(separator: ","))]))
             }
+            let mixing = Self.prefersMixWithOthers
             if session.category != .playback && session.category != .playAndRecord {
-                try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
-            } else if session.category == .playback && !session.categoryOptions.contains(.mixWithOthers) {
+                try session.setCategory(.playback, mode: .default, options: mixing ? [.mixWithOthers] : [])
+            } else if mixing && session.category == .playback && !session.categoryOptions.contains(.mixWithOthers) {
                 // CarPlay playback may have selected this category without mixing. Silent
                 // keep-alive must not request exclusive audio focus from the source iPhone.
                 try session.setCategory(.playback, mode: session.mode,
