@@ -302,9 +302,11 @@ final class PxcConnection: @unchecked Sendable {
 
     private func media(_ socket: TailingSocket, port: UInt16, _ request: TailingProtocol.Auxiliary) throws {
         let sample = request.payload.prefix(16).map { String(format: "%02x", $0) }.joined()
-        onRawFrame(String(format: "PXC媒体 TCP%d 0x%04x token=%u len=%d payload=%@%@",
-                          Int(port), request.command, request.token, request.payload.count, sample,
-                          request.payload.count > 16 ? "…" : ""))
+        if request.command != Command.dataNext {
+            onRawFrame(String(format: "PXC媒体 TCP%d 0x%04x token=%u len=%d payload=%@%@",
+                              Int(port), request.command, request.token, request.payload.count, sample,
+                              request.payload.count > 16 ? "…" : ""))
+        }
         switch request.command {
         case Command.configCapture:
             let body = request.payload
