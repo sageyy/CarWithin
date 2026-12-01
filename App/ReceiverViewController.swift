@@ -1762,7 +1762,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             return
         }
         // iOS 14+ hides the SSID unless the app holds precise location; "大致位置" yields nil forever.
-        if locationManager.accuracyAuthorization == .reduced, !requestedFullAccuracy {
+        if locationManager.accuracyAuthorization == .reducedAccuracy, !requestedFullAccuracy {
             requestedFullAccuracy = true
             log("WiFi检测：定位为“大致位置”，申请临时精确位置")
             locationManager.requestTemporaryFullAccuracyAuthorization(withPurposeKey: "WiFiName") { [weak self] error in

@@ -477,7 +477,6 @@ final class HandlebarMediaCapture: NSObject {
             return
         }
         let view = MPVolumeView(frame: CGRect(x: -3000, y: -3000, width: 140, height: 40))
-        view.showsRouteButton = false
         view.alpha = 0.01
         guard let window = Self.hostWindow() else {
             onLog?(CWL("无法屏蔽音量：没有可用窗口"))
