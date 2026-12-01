@@ -71,9 +71,13 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private let pictureInPictureButton = UIButton(type: .system)
     private let driveControl = ChoiceMenu(items: [CWL("左舵"), CWL("右舵")])
     private let networkSummary = UILabel()
+    private let wifiSetupButton = UIButton(type: .system)
     private let locationManager = CLLocationManager()
     private var awaitingNetworkPermission = false
     private var activeWiFiForm: UUID?
+    private var activeWiFiFormIsAdding = false
+    private var autoFillWiFiFromCurrentNetwork = false
+    private var returnFromSystemWiFiSetup = false
     private var fetchingNetwork = false
     private var canDetectWiFiName: Bool { (Bundle.main.object(forInfoDictionaryKey: "TDSWiFiNameDetection") as? String) == "YES" }
     /// The settings sheet while it is shown.
@@ -506,7 +510,12 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         startupHint.numberOfLines = 0
         startupHint.adjustsFontForContentSizeCategory = true
         startupHint.isHidden = true
-        let heroStack = UIStackView(arrangedSubviews: [titleStack, explanation, statusRow, startupHint, connectionHelp, receiverPicker, networkSummary])
+        wifiSetupButton.configuration = .tinted()
+        wifiSetupButton.configuration?.image = UIImage(systemName: "wifi")
+        wifiSetupButton.configuration?.title = CWL("连接仪表 Wi-Fi")
+        wifiSetupButton.addTarget(self, action: #selector(openSystemWiFiSettings), for: .touchUpInside)
+        wifiSetupButton.isHidden = true
+        let heroStack = UIStackView(arrangedSubviews: [titleStack, explanation, statusRow, wifiSetupButton, startupHint, connectionHelp, receiverPicker, networkSummary])
         heroStack.axis = .vertical; heroStack.spacing = 14
         heroStack.isLayoutMarginsRelativeArrangement = true
         heroStack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 22, leading: 20, bottom: 22, trailing: 20)
@@ -1554,6 +1563,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     }
 
     @objc private func networkNameChanged() {
+        autoFillWiFiFromCurrentNetwork = false
         passwordLoadedForSSID = nil
         passwordField.text = ""; openNetworkSwitch.isOn = false; passwordStatus.text = ""
         // No table rebuild while the user is typing an SSID or composing Chinese text.
@@ -1577,17 +1587,76 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             } else { passwordStatus.text = CWL("无法读取已保存的密码，请重新输入。") }
         }
     }
+    /// Fill a detected SSID without treating it as manual editing, so later foreground returns
+    /// can refresh it again while the add sheet is still open.
+    private func useDetectedWiFiName(_ ssid: String) {
+        ssidField.text = ssid
+        passwordLoadedForSSID = nil
+        passwordField.text = ""
+        openNetworkSwitch.isOn = false
+        passwordStatus.text = ""
+        loadWiFiPassword()
+        refreshNetworkSummary()
+    }
     private func refreshNetworkSummary() {
         let name = ssidField.text ?? ""
-        if needsNetworkDetails, !name.isEmpty {
-            networkSummary.text = CWL("CarPlay Wi-Fi 预设：{1}", [String(describing: name)])
-        } else if needsNetworkDetails {
-            networkSummary.text = CWL("请在设置中添加或选择 Wi-Fi 预设。")
+        let hasPreset = WiFiPresetStore.selected() != nil
+        wifiSetupButton.isHidden = !needsNetworkDetails || running || waitingForNetwork || hasPreset
+        wifiSetupButton.configuration?.title = outputMode.usesInstrumentWiFi ? CWL("连接仪表 Wi-Fi") : CWL("连接 Wi-Fi")
+        if needsNetworkDetails, !hasPreset {
+            if outputMode.usesInstrumentWiFi {
+                networkSummary.text = CWL("未保存仪表 Wi-Fi：先连接仪表热点，再回来填写密码。")
+                connectionHelp.text = CWL("未保存仪表 Wi-Fi。点上方按钮打开系统 Wi-Fi，连接仪表热点后返回 App，再填写密码。")
+            } else {
+                networkSummary.text = CWL("未保存 Wi-Fi 预设：先连接同一 Wi-Fi，再回来填写密码。")
+                connectionHelp.text = CWL("未保存 Wi-Fi 预设。点上方按钮打开系统 Wi-Fi，连接后返回 App，再填写密码。")
+            }
         } else {
-            networkSummary.text = CWL("让两台设备连接同一个 Wi-Fi。")
+            if modeControl.selectedSegmentIndex == 2 {
+                connectionHelp.text = CWL("让 iPhone 和 iPad 连接同一个 Wi-Fi。")
+            } else {
+                connectionHelp.text = CWL("先在系统设置连接 Wi-Fi，再在 CarWithin 选择对应预设。")
+            }
+            if needsNetworkDetails, !name.isEmpty {
+                networkSummary.text = CWL("CarPlay Wi-Fi 预设：{1}", [String(describing: name)])
+            } else if needsNetworkDetails {
+                networkSummary.text = CWL("请在设置中添加或选择 Wi-Fi 预设。")
+            } else {
+                networkSummary.text = CWL("让两台设备连接同一个 Wi-Fi。")
+            }
         }
     }
-    @objc private func detectNetwork() { refreshCurrentNetwork(requestPermission: true) }
+    @objc private func openSystemWiFiSettings() {
+        returnFromSystemWiFiSetup = true
+        // Editing an existing preset must keep its SSID; only a new preset follows the
+        // network the user just selected in Settings.
+        autoFillWiFiFromCurrentNetwork = activeWiFiFormIsAdding || WiFiPresetStore.selected() == nil
+        // `App-Prefs` opens the Wi-Fi list directly on iOS when accepted. Some builds/signatures
+        // reject it, so fall back to the public Settings URL and let the user tap Wi-Fi.
+        let candidates = ["App-Prefs:root=WIFI", UIApplication.openSettingsURLString]
+        func openNext(_ urls: [String]) {
+            guard let value = urls.first, let url = URL(string: value) else { return }
+            UIApplication.shared.open(url, options: [:]) { opened in
+                guard !opened else { return }
+                openNext(Array(urls.dropFirst()))
+            }
+        }
+        openNext(candidates)
+    }
+    private func presentAddWiFiPresetForm() {
+        revealSettings()
+        guard let navigation = settingsNavigation else { return }
+        if activeWiFiForm != nil {
+            refreshCurrentNetwork(requestPermission: true)
+            return
+        }
+        navigation.popToRootViewController(animated: false)
+        navigation.pushViewController(wifiForm(adding: true), animated: true)
+    }
+    @objc private func detectNetwork() {
+        autoFillWiFiFromCurrentNetwork = true
+        refreshCurrentNetwork(requestPermission: true)
+    }
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         guard awaitingNetworkPermission, manager.authorizationStatus != .notDetermined else { return }
         awaitingNetworkPermission = false
@@ -1595,15 +1664,16 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         refreshCurrentNetwork(requestPermission: true)
     }
     private func refreshCurrentNetwork(requestPermission: Bool) {
+        let shouldAutoFill = autoFillWiFiFromCurrentNetwork || (activeWiFiForm == nil && (ssidField.text ?? "").isEmpty)
         guard canDetectWiFiName, !running, !waitingForNetwork, !fetchingNetwork, needsNetworkDetails,
-              requestPermission || (activeWiFiForm == nil && (ssidField.text ?? "").isEmpty) else { return }
+              requestPermission || shouldAutoFill else { return }
         let authorization = locationManager.authorizationStatus
         if authorization == .notDetermined, requestPermission {
             awaitingNetworkPermission = true; locationManager.requestWhenInUseAuthorization(); return
         }
         guard authorization == .authorizedWhenInUse || authorization == .authorizedAlways else {
             if requestPermission {
-                passwordStatus.text = CWL("可以手动填写 Wi-Fi 名称，也可允许定位后自动读取。")
+                passwordStatus.text = CWL("可以手动填写 Wi-Fi 名称，也可允许精确位置后自动读取。")
                 reloadVisibleSettings()
             }
             return
@@ -1616,18 +1686,23 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
                 guard let self else { return }; self.fetchingNetwork = false
                 guard !self.running, !self.ssidField.isFirstResponder, !self.passwordField.isFirstResponder,
                       self.ssidField.text == previousSSID, self.activeWiFiForm == form, !self.waitingForNetwork else { return }
+                var shouldReload = requestPermission
                 guard let network else {
                     if requestPermission {
-                        self.passwordStatus.text = CWL("无法读取 Wi-Fi 名称，请手动填写。")
+                        self.passwordStatus.text = CWL("无法读取 Wi-Fi 名称，请确认精确位置权限后手动填写。")
                         self.reloadVisibleSettings()
                     }
                     return
                 }
                 if self.ssidField.text != network.ssid {
-                    self.ssidField.text = network.ssid; self.networkNameChanged(); self.loadWiFiPassword()
+                    self.useDetectedWiFiName(network.ssid)
+                    if self.passwordField.text?.isEmpty == true, !self.openNetworkSwitch.isOn,
+                       self.passwordStatus.text?.isEmpty != false {
+                        self.passwordStatus.text = CWL("已读取 Wi-Fi 名称“{1}”。iOS 不允许读取系统已保存的密码，请首次输入一次，之后会自动回填。", [network.ssid])
+                        shouldReload = true
+                    }
                 }
-                self.refreshNetworkSummary()
-                if requestPermission { self.reloadVisibleSettings() }
+                if shouldReload { self.reloadVisibleSettings() }
             }
         }
     }
@@ -2120,6 +2195,15 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     }
     @objc private func becameActive() {
         refreshNetworkAddresses()
+        refreshCurrentNetwork(requestPermission: false)
+        if returnFromSystemWiFiSetup {
+            returnFromSystemWiFiSetup = false
+            if needsNetworkDetails, WiFiPresetStore.selected() == nil, !running, !waitingForNetwork {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                    self?.presentAddWiFiPresetForm()
+                }
+            }
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
             self?.checkForUpdates(manual: false)
         }
@@ -2986,9 +3070,19 @@ extension ReceiverViewController {
             openNetworkSwitch.isOn = false; passwordLoadedForSSID = nil; passwordStatus.text = nil
         }
         activeWiFiForm = form
+        activeWiFiFormIsAdding = isAdding
+        autoFillWiFiFromCurrentNetwork = isAdding
+        if isAdding {
+            DispatchQueue.main.async { [weak self] in self?.refreshCurrentNetwork(requestPermission: true) }
+        }
         let title = isAdding ? CWL("添加 Wi-Fi") : editable ? CWL("编辑 Wi-Fi") : CWL("Wi-Fi 与网络")
         let controller = page(title) { [unowned self] in
             var current: [SettingsRow] = []
+            if editable {
+                current.append(.action(CWL("打开系统 Wi-Fi"), icon: ("wifi", .systemBlue)) { [unowned self] in
+                    self.openSystemWiFiSettings()
+                })
+            }
             if canDetectWiFiName && editable {
                 current.append(.action(CWL("读取当前 Wi-Fi"), icon: ("antenna.radiowaves.left.and.right", .systemBlue)) { [unowned self] in
                     guard !self.running else { return }
@@ -3007,13 +3101,18 @@ extension ReceiverViewController {
             ]
             var sections: [SettingsSection] = []
             if !current.isEmpty { sections.append(SettingsSection(current)) }
-            sections.append(SettingsSection(footer: editingLockedFooter ?? CWL("返回自动保存。同名网络会更新原预设，兼容信道通常保持 36。"), fields))
+            let footer = canDetectWiFiName && isAdding
+                ? CWL("进入此页会自动读取当前 Wi-Fi 名称；同名预设已有密码会自动回填。iOS 不允许读取系统已保存的密码，首次加密网络仍需输入一次。")
+                : editingLockedFooter ?? CWL("返回自动保存。同名网络会更新原预设，兼容信道通常保持 36。")
+            sections.append(SettingsSection(footer: footer, fields))
             if editable, passwordStatus.text?.isEmpty == false { sections.append(SettingsSection([.note(passwordStatus)])) }
             return sections
         }
         controller.onLeave = { [weak self] in
             guard let self, self.activeWiFiForm == form else { return }
             self.activeWiFiForm = nil
+            self.activeWiFiFormIsAdding = false
+            self.autoFillWiFiFromCurrentNetwork = false
             self.awaitingNetworkPermission = false
             guard editable, !self.running, !self.waitingForNetwork else { return }
             let hasName = !(self.ssidField.text ?? "").isEmpty

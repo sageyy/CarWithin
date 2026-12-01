@@ -10,9 +10,15 @@ CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarP
 
 ## Download and install
 
-- [Download from GitHub Releases](https://github.com/xmz28/CarWithin/releases/latest). The current version is **1.0.27 (build 38)**.
-- Download `CarWithin-1.0.27-unsigned.ipa` and sign and install it with an IPA sideloading tool using your own signing setup. Follow any iOS prompts for developer trust or Developer Mode.
+- [Download from GitHub Releases](https://github.com/xmz28/CarWithin/releases/latest). The current version is **1.0.28 (build 39)**.
+- Download `CarWithin-1.0.28-unsigned.ipa` and sign and install it with an IPA sideloading tool using your own signing setup. Follow any iOS prompts for developer trust or Developer Mode.
 - The minimum installation target is iOS/iPadOS 16.0 on arm64; iOS 15 is not supported. Same-device CarPlay, audio, and background behavior still need testing on iOS 16.x hardware. CarWithin uses private iOS interfaces. Compatibility depends on the device, OS version, and signing setup, and OS updates can affect it.
+
+## What is new in 1.0.28
+
+- Adding or editing a Wi-Fi preset now reads the SSID of the connected network automatically. A password previously saved by CarWithin is filled in; for a secured network used for the first time, enter the password once.
+- With no Wi-Fi preset, the home screen shows a "Connect to dashboard Wi-Fi" / "Connect Wi-Fi" shortcut to system Wi-Fi settings. After connecting and returning, CarWithin opens the add-preset form, fills the SSID, and asks for the password.
+- Wi-Fi name detection is now enabled. Allow Precise Location when asked; iOS does not let third-party apps read Wi-Fi passwords saved by the system.
 
 ## What is new in 1.0.27
 

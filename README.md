@@ -10,9 +10,15 @@ CarWithin 在同一台 iPhone 上启动、显示和触控本机 CarPlay。你可
 
 ## 下载与安装
 
-- [从 GitHub Releases 下载](https://github.com/xmz28/CarWithin/releases/latest)。当前版本为 **1.0.27（构建 38）**。
-- 下载 `CarWithin-1.0.27-unsigned.ipa`，用支持 IPA 的侧载工具按自己的签名方式签名并安装。按设备提示完成开发者信任或开启开发者模式。
+- [从 GitHub Releases 下载](https://github.com/xmz28/CarWithin/releases/latest)。当前版本为 **1.0.28（构建 39）**。
+- 下载 `CarWithin-1.0.28-unsigned.ipa`，用支持 IPA 的侧载工具按自己的签名方式签名并安装。按设备提示完成开发者信任或开启开发者模式。
 - 最低安装目标为 iOS/iPadOS 16.0，arm64；iOS 15 不支持安装。安装目标降低不等于所有旧系统均已实测，iOS 16.x 的本机 CarPlay、声音和后台行为仍需对应设备验证。实际可用性取决于设备、系统版本和签名方式。CarWithin 使用 iOS 私有接口，系统升级后可能需要重新验证。
+
+## 1.0.28 更新
+
+- 添加或编辑 Wi-Fi 预设时自动读取当前已连接的 Wi-Fi 名称；App 已保存过该网络密码时自动回填，首次加密网络仍需手动输入一次密码。
+- 没有 Wi-Fi 预设时，首页显示“连接仪表 Wi-Fi / 连接 Wi-Fi”入口，点击可跳转系统 Wi-Fi 设置；连接后返回 App 会自动进入添加页、填入网络名称并提示输入密码。
+- 启用 Wi-Fi 名称自动读取；首次使用需允许“精确位置”，iOS 不允许第三方 App 读取系统已保存的密码。
 
 ## 1.0.27 更新
 
