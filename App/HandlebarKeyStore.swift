@@ -393,8 +393,9 @@ final class HandlebarMediaCapture: NSObject {
     private var sessionHeld = false
     private var restoringVolume = false
     private var pinnedVolumeApplied = false
-    /// 0.25 s apart, so the whole search is over in about three seconds.
-    private static let volumeRetryLimit = 12
+    /// 0.25 s apart, so a run of attempts lasts about five seconds.
+    private static let volumeRetryLimit = 20
+    private var volumeAttempts = 0
     private var volumeRetryWork: DispatchWorkItem?
 
     var onLog: ((String) -> Void)?
@@ -426,6 +427,7 @@ final class HandlebarMediaCapture: NSObject {
         isRunning = true
         registerCommands()
         if needsMediaSession { holdAudioSession() }
+        volumeAttempts = 0
         prepareVolumeControl()
         startObservingVolume()
         pinVolumeIfLocked()
@@ -447,7 +449,10 @@ final class HandlebarMediaCapture: NSObject {
         stopObservingVolume()
         volumeRetryWork?.cancel()
         volumeRetryWork = nil
-        teardownVolumeControl()
+        // The host is kept alive: iOS only builds the slider while the app is in the foreground, so
+        // a reconnect in the background would never get a usable control if it were torn down here.
+        restoringVolume = false
+        pinnedVolumeApplied = false
         cancelPendingPress()
         releaseAudioSession()
         clearNowPlaying()
@@ -550,10 +555,13 @@ final class HandlebarMediaCapture: NSObject {
     /// Holding now-playing is what makes iOS deliver these keys to CarWithin instead of the music app.
     /// No title or artist is published: they only made CarPlay show a "CarWithin" banner.
     func refreshNowPlaying() {
-        guard isRunning, needsMediaSession else { return }
-        // The window can appear late (background start, PiP), so keep trying to host the volume view.
+        guard isRunning else { return }
+        // iOS only builds the volume slider while the app is in the foreground, so the window is the
+        // moment to look for it again, with or without a media takeover.
+        volumeAttempts = 0
         prepareVolumeControl()
         pinVolumeIfLocked()
+        guard needsMediaSession else { return }
         // The takeover is skipped while CarPlay audio streams, so retry it on every refresh.
         if keepAlivePlayer == nil { holdAudioSession() }
         let session = AVAudioSession.sharedInstance()
@@ -609,57 +617,57 @@ final class HandlebarMediaCapture: NSObject {
     /// keys stay observable but the level keeps drifting into the dead zones at both ends.
     private func prepareVolumeControl() {
         guard locksVolume else { return }
-        if let host = volumeHost {
-            // The slider only exists after MPVolumeView lays out, so look again on later passes.
-            if volumeSlider == nil {
-                host.setNeedsLayout()
-                host.layoutIfNeeded()
-                volumeSlider = Self.slider(in: host)
+        if volumeSlider != nil {
+            pinVolumeIfLocked()
+            return
+        }
+        if volumeHost == nil {
+            let view = MPVolumeView(frame: CGRect(x: -3000, y: -3000, width: 140, height: 40))
+            view.alpha = 0.01
+            guard let window = Self.hostWindow() else {
+                onLog?(CWL("无法屏蔽音量：没有可用窗口"))
+                scheduleVolumeControlRetry()
+                return
             }
-            if volumeSlider != nil { pinVolumeIfLocked() } else { scheduleVolumeControlRetry() }
-            return
+            window.addSubview(view)
+            volumeHost = view
         }
-        let view = MPVolumeView(frame: CGRect(x: -3000, y: -3000, width: 140, height: 40))
-        view.alpha = 0.01
-        guard let window = Self.hostWindow() else {
-            onLog?(CWL("无法屏蔽音量：没有可用窗口"))
-            scheduleVolumeControlRetry()
-            return
-        }
-        window.addSubview(view)
-        view.layoutIfNeeded()
-        volumeHost = view
-        volumeSlider = Self.slider(in: view)
+        guard let host = volumeHost else { return }
+        // The slider only exists after a layout pass. Force one on every attempt and keep the same
+        // host: rebuilding it restarts the wait, so the slider would never get the chance to appear.
+        host.setNeedsLayout()
+        host.layoutIfNeeded()
+        volumeSlider = Self.slider(in: host)
         guard volumeSlider != nil else {
-            onLog?(CWL("无法屏蔽音量：系统尚未提供音量控件，正在重试"))
             scheduleVolumeControlRetry()
             return
         }
+        volumeAttempts = 0
         onLog?(CWL("已接管媒体音量：手把音量键不再改变手机音量"))
+        pinVolumeIfLocked()
     }
 
     /// MPVolumeView builds its internal slider after a layout pass, which usually is not ready at
-    /// the moment CarPlay starts; without it every volume key press stays applied, so keep trying
-    /// instead of waiting for the user to toggle the switch.
-    private func scheduleVolumeControlRetry(_ attempt: Int = 0) {
-        guard isRunning, locksVolume, volumeSlider == nil, attempt < Self.volumeRetryLimit else { return }
-        volumeRetryWork?.cancel()
+    /// the moment CarPlay starts; without it every volume key press stays applied, so keep asking
+    /// while the same host stays in the window.
+    private func scheduleVolumeControlRetry() {
+        guard isRunning, locksVolume, volumeSlider == nil, volumeRetryWork == nil,
+              volumeAttempts < Self.volumeRetryLimit else { return }
+        volumeAttempts += 1
+        if volumeAttempts == 1 { onLog?(CWL("无法屏蔽音量：系统尚未提供音量控件，正在重试")) }
         let work = DispatchWorkItem { [weak self] in
-            guard let self, self.isRunning, self.locksVolume else { return }
-            // A host that never produced a slider is useless; build a fresh one on the next pass.
-            if self.volumeSlider == nil, self.volumeHost != nil { self.teardownVolumeControl() }
+            guard let self else { return }
+            self.volumeRetryWork = nil
+            guard self.isRunning, self.locksVolume, self.volumeSlider == nil else { return }
             self.prepareVolumeControl()
-            if self.volumeSlider != nil {
-                self.pinVolumeIfLocked()
-            } else {
-                self.scheduleVolumeControlRetry(attempt + 1)
-            }
         }
         volumeRetryWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
     }
 
     private func teardownVolumeControl() {
+        volumeRetryWork?.cancel()
+        volumeRetryWork = nil
         volumeHost?.removeFromSuperview()
         volumeHost = nil
         volumeSlider = nil
@@ -672,6 +680,7 @@ final class HandlebarMediaCapture: NSObject {
         guard isRunning else { return }
         if locksVolume {
             pinnedVolumeApplied = false
+            volumeAttempts = 0
             prepareVolumeControl()
             pinVolumeIfLocked()
         } else {
