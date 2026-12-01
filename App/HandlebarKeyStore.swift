@@ -260,8 +260,8 @@ final class HandlebarKeyStore {
         bindings.contains { binding in
             guard let key = binding.signature?.mediaKey else { return false }
             switch key {
-            case .play, .pause, .togglePlayPause, .nextTrack, .previousTrack: true
-            default: false
+            case .play, .pause, .togglePlayPause, .nextTrack, .previousTrack: return true
+            default: return false
             }
         }
     }
