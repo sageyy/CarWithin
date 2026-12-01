@@ -24,6 +24,8 @@ final class SameDeviceProbe {
     var onStage: ((String) -> Void)?
     /// Every parsed iAP2 control message, including ones this session does not otherwise handle.
     var onRawMessage: ((IAP2Message) -> Void)?
+    /// Every iAP2 packet on any session, including HID/data sessions this probe does not consume.
+    var onRawPacket: ((IAP2Packet) -> Void)?
 
     func start(configuration: ReceiverConfiguration, identity: AccessoryIdentity, expectsLocalControl: Bool = true) {
         stop(); active = true; self.identity = identity; self.configuration = configuration
@@ -86,6 +88,7 @@ final class SameDeviceProbe {
                 switch event {
                 case .presence: onLog?(CWL("本机 iOS 服务已响应 iAP2 在线探测"))
                 case .packet(let packet):
+                    onRawPacket?(packet)
                     acknowledgement = packet.sequence
                     if packet.control & 0x20 != 0 { throw ProtocolError.malformed(CWL("iOS 重置了 iAP2 链路")) }
                     if packet.control & 0x80 != 0 {

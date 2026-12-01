@@ -47,6 +47,7 @@ final class PxcConnection: @unchecked Sendable {
     private let log: (String) -> Void
     private let onControlEvent: (TailingProtocol.Control) -> Void
     private let onAuxiliaryEvent: (TailingProtocol.Auxiliary) -> Void
+    private let onRawFrame: (String) -> Void
 
     private let condition = NSCondition()
     private var resources: [TailingSocket] = []
@@ -67,7 +68,8 @@ final class PxcConnection: @unchecked Sendable {
          identityProvider: @escaping () throws -> TailingIdentity = TailingIdentity.load,
          log: @escaping (String) -> Void,
          onControlEvent: @escaping (TailingProtocol.Control) -> Void = { _ in },
-         onAuxiliaryEvent: @escaping (TailingProtocol.Auxiliary) -> Void = { _ in }) {
+         onAuxiliaryEvent: @escaping (TailingProtocol.Auxiliary) -> Void = { _ in },
+         onRawFrame: @escaping (String) -> Void = { _ in }) {
         self.localIP = localIP
         self.targetIP = targetIP
         self.phone = phone
@@ -76,6 +78,7 @@ final class PxcConnection: @unchecked Sendable {
         self.log = log
         self.onControlEvent = onControlEvent
         self.onAuxiliaryEvent = onAuxiliaryEvent
+        self.onRawFrame = onRawFrame
     }
 
     /// 仪表在媒体配置里要求的实际编码尺寸（已按 16 对齐）。
@@ -213,6 +216,10 @@ final class PxcConnection: @unchecked Sendable {
     // MARK: - 控制面
 
     private func control(_ socket: TailingSocket, _ request: TailingProtocol.Control) throws {
+        let sample = request.payload.prefix(16).map { String(format: "%02x", $0) }.joined()
+        onRawFrame(String(format: "PXC控制 0x%08x id=%u len=%d payload=%@%@",
+                          request.command, request.identifier, request.payload.count, sample,
+                          request.payload.count > 16 ? "…" : ""))
         switch request.command {
         case Command.channelControl:
             try reply(socket, request.command, payload: Data())
@@ -229,7 +236,6 @@ final class PxcConnection: @unchecked Sendable {
             try reply(socket, request.command, payload: Data())
         default:
             onControlEvent(request)
-            let sample = request.payload.prefix(16).map { String(format: "%02x", $0) }.joined()
             log(String(format: "\(dashboard) 控制通道未命名命令 0x%08x（%d 字节）载荷 %@%@",
                        request.command, request.payload.count, sample,
                        request.payload.count > 16 ? "…" : ""))
@@ -295,6 +301,10 @@ final class PxcConnection: @unchecked Sendable {
     // MARK: - 媒体面
 
     private func media(_ socket: TailingSocket, port: UInt16, _ request: TailingProtocol.Auxiliary) throws {
+        let sample = request.payload.prefix(16).map { String(format: "%02x", $0) }.joined()
+        onRawFrame(String(format: "PXC媒体 TCP%d 0x%04x token=%u len=%d payload=%@%@",
+                          Int(port), request.command, request.token, request.payload.count, sample,
+                          request.payload.count > 16 ? "…" : ""))
         switch request.command {
         case Command.configCapture:
             let body = request.payload
@@ -343,7 +353,6 @@ final class PxcConnection: @unchecked Sendable {
             condition.unlock()
         default:
             onAuxiliaryEvent(request)
-            let sample = request.payload.prefix(16).map { String(format: "%02x", $0) }.joined()
             log(String(format: "\(dashboard) 媒体通道 TCP%d 未命名命令 %d（%d 字节）载荷 %@%@",
                        Int(port), Int(request.command), request.payload.count, sample,
                        request.payload.count > 16 ? "…" : ""))

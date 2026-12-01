@@ -87,13 +87,14 @@ final class CfmotoOutput {
                requestKeyframe: @escaping () -> Void,
                onMediaSize: @escaping (Int, Int) -> Void,
                onConnectionFailed: @escaping () -> Void,
-               onKeyEvent: @escaping (HandlebarKeyEvent) -> Void) {
+               onKeyEvent: @escaping (HandlebarKeyEvent) -> Void,
+               onRawFrame: @escaping (String) -> Void = { _ in }) {
         stop()
         let next = Session(queue: queue, localAddress: localAddress, targetAddress: targetAddress,
                            phone: phone, profile: profile,
                            onState: onState, onLog: onLog, requestKeyframe: requestKeyframe,
                            onMediaSize: onMediaSize, onConnectionFailed: onConnectionFailed,
-                           onKeyEvent: onKeyEvent)
+                           onKeyEvent: onKeyEvent, onRawFrame: onRawFrame)
         sessionLock.lock()
         session = next
         sessionLock.unlock()
@@ -157,7 +158,8 @@ final class CfmotoOutput {
              profile: CfmotoProfile, onState: @escaping (String) -> Void, onLog: @escaping (String) -> Void,
              requestKeyframe: @escaping () -> Void, onMediaSize: @escaping (Int, Int) -> Void,
              onConnectionFailed: @escaping () -> Void,
-             onKeyEvent: @escaping (HandlebarKeyEvent) -> Void) {
+             onKeyEvent: @escaping (HandlebarKeyEvent) -> Void,
+             onRawFrame: @escaping (String) -> Void) {
             self.queue = queue
             self.profile = profile
             self.encodeWidth = profile.pxcWidth
@@ -175,7 +177,8 @@ final class CfmotoOutput {
                                                     command: UInt32(0x8000_0000) | UInt32(request.command),
                                                     identifier: request.token,
                                                     payload: request.payload))
-                                            })
+                                            },
+                                            onRawFrame: onRawFrame)
             self.onState = onState
             self.onLog = onLog
             self.requestKeyframe = requestKeyframe

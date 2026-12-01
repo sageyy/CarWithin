@@ -104,6 +104,8 @@ final class NativeReceiver {
     var onHandlebarKey: ((HandlebarKeyEvent) -> Bool)?
     /// Ask the owner to stop the local session (CarPlay has no public "leave app" HID control).
     var onHandlebarExit: (() -> Void)?
+    /// Full PXC frames, logged only while a handlebar key is being learned.
+    var onRawProtocolFrame: ((String) -> Void)?
     private var stopping = false
 
     /// BMS updates are serialized with output startup; CoreGraphics images are
@@ -177,6 +179,10 @@ final class NativeReceiver {
                              onKeyEvent: { [weak self] event in
                                  guard let self else { return }
                                  DispatchQueue.main.async { self.handleHandlebarKey(event) }
+                             },
+                             onRawFrame: { [weak self] text in
+                                 guard let self else { return }
+                                 DispatchQueue.main.async { self.onRawProtocolFrame?(text) }
                              })
             }
             if let target = configuration.ninebotAddress {

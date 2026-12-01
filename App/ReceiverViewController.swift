@@ -808,6 +808,10 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             guard let self else { return false }
             return self.consumeHandlebarLearning(event)
         }
+        receiver.onRawProtocolFrame = { [weak self] text in
+            guard let self, self.handlebarLearning != nil else { return }
+            self.log("[学习诊断] " + text)
+        }
         receiver.onNinebotState = { [weak self] message in
             guard let self, self.running, self.outputMode.ninebotMode != nil else { return }
             self.updateNinebotStatus(message)
@@ -910,6 +914,13 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             }
         }
         sameDevice.onLog = { [weak self] in self?.log($0) }
+        sameDevice.onRawPacket = { [weak self] packet in
+            guard let self, self.handlebarLearning != nil else { return }
+            let bytes = packet.payload.prefix(24).map { String(format: "%02x", $0) }.joined()
+            self.log(String(format: "[学习诊断] iAP2包 control=0x%02x session=%d seq=%d len=%d payload=%@%@",
+                            packet.control, packet.session, packet.sequence, packet.payload.count,
+                            bytes, packet.payload.count > 24 ? "…" : ""))
+        }
         sameDevice.onRawMessage = { [weak self] message in
             guard let self, self.handlebarLearning != nil else { return }
             var payload = Data()
@@ -3117,6 +3128,7 @@ extension ReceiverViewController {
             if self.handlebarLearning == id {
                 self.handlebarLearning = nil
                 self.handlebarNotice = nil
+                self.log("手把按键学习已取消：\(id.title)")
                 self.reloadVisibleSettings()
             }
             self.handlebarLearningAlert = nil
