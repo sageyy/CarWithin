@@ -393,6 +393,9 @@ final class HandlebarMediaCapture: NSObject {
     private var sessionHeld = false
     private var restoringVolume = false
     private var pinnedVolumeApplied = false
+    /// 0.25 s apart, so the whole search is over in about three seconds.
+    private static let volumeRetryLimit = 12
+    private var volumeRetryWork: DispatchWorkItem?
 
     var onLog: ((String) -> Void)?
     /// Returns true when the event was used; unbound media keys keep their normal behaviour.
@@ -442,6 +445,8 @@ final class HandlebarMediaCapture: NSObject {
         center.nextTrackCommand.isEnabled = false
         center.previousTrackCommand.isEnabled = false
         stopObservingVolume()
+        volumeRetryWork?.cancel()
+        volumeRetryWork = nil
         teardownVolumeControl()
         cancelPendingPress()
         releaseAudioSession()
@@ -606,22 +611,52 @@ final class HandlebarMediaCapture: NSObject {
         guard locksVolume else { return }
         if let host = volumeHost {
             // The slider only exists after MPVolumeView lays out, so look again on later passes.
-            if volumeSlider == nil { volumeSlider = Self.slider(in: host) }
+            if volumeSlider == nil {
+                host.setNeedsLayout()
+                host.layoutIfNeeded()
+                volumeSlider = Self.slider(in: host)
+            }
+            if volumeSlider != nil { pinVolumeIfLocked() } else { scheduleVolumeControlRetry() }
             return
         }
         let view = MPVolumeView(frame: CGRect(x: -3000, y: -3000, width: 140, height: 40))
         view.alpha = 0.01
         guard let window = Self.hostWindow() else {
             onLog?(CWL("无法屏蔽音量：没有可用窗口"))
+            scheduleVolumeControlRetry()
             return
         }
         window.addSubview(view)
         view.layoutIfNeeded()
         volumeHost = view
         volumeSlider = Self.slider(in: view)
-        onLog?(volumeSlider == nil
-            ? CWL("无法屏蔽音量：系统未提供音量控件，按键仍可用但音量会变化")
-            : CWL("已接管媒体音量：手把音量键不再改变手机音量"))
+        guard volumeSlider != nil else {
+            onLog?(CWL("无法屏蔽音量：系统尚未提供音量控件，正在重试"))
+            scheduleVolumeControlRetry()
+            return
+        }
+        onLog?(CWL("已接管媒体音量：手把音量键不再改变手机音量"))
+    }
+
+    /// MPVolumeView builds its internal slider after a layout pass, which usually is not ready at
+    /// the moment CarPlay starts; without it every volume key press stays applied, so keep trying
+    /// instead of waiting for the user to toggle the switch.
+    private func scheduleVolumeControlRetry(_ attempt: Int = 0) {
+        guard isRunning, locksVolume, volumeSlider == nil, attempt < Self.volumeRetryLimit else { return }
+        volumeRetryWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.isRunning, self.locksVolume else { return }
+            // A host that never produced a slider is useless; build a fresh one on the next pass.
+            if self.volumeSlider == nil, self.volumeHost != nil { self.teardownVolumeControl() }
+            self.prepareVolumeControl()
+            if self.volumeSlider != nil {
+                self.pinVolumeIfLocked()
+            } else {
+                self.scheduleVolumeControlRetry(attempt + 1)
+            }
+        }
+        volumeRetryWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
     }
 
     private func teardownVolumeControl() {
@@ -700,6 +735,8 @@ final class HandlebarMediaCapture: NSObject {
         guard isRunning, !restoringVolume, let previous else { return }
         let delta = value - previous
         guard abs(delta) > 0.004 else { return }
+        // Without the slider the level cannot be undone, so a key press is a chance to look again.
+        if locksVolume, volumeSlider == nil { scheduleVolumeControlRetry() }
         // Undoing our own level change reads back as a step towards the pinned level.
         if locksVolume, volumeSlider != nil, abs(value - pinnedVolume) < 0.02 { return }
         let now = DispatchTime.now()

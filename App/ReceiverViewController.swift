@@ -2847,7 +2847,24 @@ extension ReceiverViewController {
                 self.reloadVisibleSettings()
             }
             do {
-                let release = try await AppReleaseService().latest()
+                let service = AppReleaseService()
+                let published = try await service.publishedRelease()
+                try Task.checkCancellation()
+                guard UIApplication.shared.applicationState == .active else { return }
+                // A local build newer than the published release has nothing to install, and that
+                // release may carry no update manifest at all; report it as current, not as a failure.
+                let installed = ReleaseVersion(installedAppVersion)
+                let newest = ReleaseVersion(published.tag_name.hasPrefix("v")
+                    ? String(published.tag_name.dropFirst()) : published.tag_name)
+                if let installed, let newest, installed > newest {
+                    AppUpdatePolicy().succeeded()
+                    if manual, self.settingsNavigation?.viewIfLoaded?.window != nil {
+                        self.alert(CWL("已是最新版本"),
+                                   CWL("当前版本 {1}，GitHub 公开最新为 {2}。", [self.installedAppVersion, published.tag_name]))
+                    }
+                    return
+                }
+                let release = try await service.resolveUpdate(published)
                 try Task.checkCancellation()
                 guard UIApplication.shared.applicationState == .active else { return }
                 if manual {
@@ -2942,7 +2959,7 @@ extension ReceiverViewController {
                     }) { [unowned self] in self.soundPage() },
                     .control(CWL("驾驶位"), icon: ("steeringwheel", .systemTeal), driveControl),
                     .page(CWL("车辆"), icon: ("car.fill", .systemTeal)) { [unowned self] in self.vehiclePage() },
-                    .page(CWL("手把按钮"), icon: ("button.rounded.right", .systemTeal), detail: { [unowned self] in
+                    .page(CWL("手把按钮"), icon: ("gamecontroller.fill", .systemTeal), detail: { [unowned self] in
                         let count = HandlebarKeyStore.shared.learnedCount
                         return count == 0 ? CWL("未学习") : CWL("已学习 {1} 个", [String(count)])
                     }) { [unowned self] in self.handlebarPage() }

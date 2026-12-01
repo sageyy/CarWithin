@@ -116,7 +116,16 @@ struct AppReleaseService {
     init(session: URLSession = .shared) { self.session = session }
 
     func latest() async throws -> AppRelease {
-        var release = try await publishedLatest()
+        try await resolveUpdate(try await publishedLatest())
+    }
+
+    /// The published release without requiring its update manifest, so callers can tell "this build
+    /// is already newer than GitHub" apart from "the release has no ios-update.json".
+    func publishedRelease() async throws -> AppRelease { try await publishedLatest() }
+
+    /// Attaches the signed update manifest of an already fetched release.
+    func resolveUpdate(_ release: AppRelease) async throws -> AppRelease {
+        var release = release
         let manifests = release.assets.filter { $0.name == "ios-update.json" }
         guard !manifests.isEmpty else { throw ReleaseError.missingMetadata }
         let address = AppRelease.repository.appendingPathComponent("releases/download")

@@ -19365,19 +19365,53 @@
         }
       }
     },
-    "无法屏蔽音量：系统未提供音量控件，按键仍可用但音量会变化": {
+    "无法屏蔽音量：系统尚未提供音量控件，正在重试": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cannot block volume: the system exposed no volume control; keys work but the volume still changes"
+            "value": "Cannot block volume yet: the system has not exposed a volume control, retrying"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法屏蔽音量：系统未提供音量控件，按键仍可用但音量会变化"
+            "value": "无法屏蔽音量：系统尚未提供音量控件，正在重试"
+          }
+        }
+      }
+    },
+    "已是最新版本": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already up to date"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已是最新版本"
+          }
+        }
+      }
+    },
+    "当前版本 {1}，GitHub 公开最新为 {2}。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installed version {1}; the latest public release is {2}."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前版本 {1}，GitHub 公开最新为 {2}。"
           }
         }
       }
