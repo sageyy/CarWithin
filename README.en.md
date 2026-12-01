@@ -10,131 +10,18 @@ CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarP
 
 ## Download and install
 
-- [Download from GitHub Releases](https://github.com/sageyy/CarWithin/releases/latest). The current version is **1.0.28 (build 39)**.
-- Download `CarWithin-1.0.28-unsigned.ipa` and sign and install it with an IPA sideloading tool using your own signing setup. Follow any iOS prompts for developer trust or Developer Mode.
+- [Download from GitHub Releases](https://github.com/sageyy/CarWithin/releases/latest). The current version is **1.0.26 (build 39)**.
+- Download `CarWithin-1.0.26-unsigned.ipa` and sign and install it with an IPA sideloading tool using your own signing setup. Follow any iOS prompts for developer trust or Developer Mode.
 - The minimum installation target is iOS/iPadOS 16.0 on arm64; iOS 15 is not supported. Same-device CarPlay, audio, and background behavior still need testing on iOS 16.x hardware. CarWithin uses private iOS interfaces. Compatibility depends on the device, OS version, and signing setup, and OS updates can affect it.
 
-## What is new in 1.0.28
+## Cumulative updates from 1.0.6 to 1.0.26
 
-- Adding or editing a Wi-Fi preset now reads the SSID of the connected network automatically. A password previously saved by CarWithin is filled in; for a secured network used for the first time, enter the password once.
-- With no Wi-Fi preset, the home screen shows a "Connect to dashboard Wi-Fi" / "Connect Wi-Fi" shortcut to system Wi-Fi settings. After connecting and returning, CarWithin opens the add-preset form, fills the SSID, and asks for the password.
-- Wi-Fi name detection is now enabled. Allow Precise Location when asked; iOS does not let third-party apps read Wi-Fi passwords saved by the system.
-
-## What is new in 1.0.27
-
-- The top status banner now clearly shows vehicle disconnects, waiting for reconnect, active reconnect, Wi-Fi recovery, and successful recovery instead of staying on "Ready".
-- When app auto-join reports a wrong-password error, only the hotspot configuration written by the app is removed. Saved passwords are kept and the system's saved Wi-Fi is used instead.
-- Auto-reconnect after a long power-off is no longer blocked by a stale hotspot configuration written by the app.
-
-## What is new in 1.0.25
-
-- Reverted the 1.0.24 behavior that cleared the saved Wi-Fi password automatically. Wrong-password errors are logged only and no longer force re-entry on every launch or bike restart.
-- Restored persistent saving of a correct Wi-Fi configuration, kept the "never submit an empty password" guard, and improved Keychain read compatibility.
-- Skips App auto-join when the iPhone is already on the dashboard Wi-Fi subnet, avoiding repeated `code=8` errors while connected to the correct network.
-
-## What is new in 1.0.24
-
-- The Wi-Fi password became readable in the background after the first unlock, older Keychain items were migrated, and a failed Keychain read was no longer treated as an empty password.
-
-## What is new in 1.0.23
-
-- Auto-reconnect now verifies the iPhone is on the dashboard Wi-Fi subnet and adds throttling. When the phone is stuck on a personal hotspot or another network, it no longer burns through retries; it waits until the dashboard subnet is back. A reconnect in progress is no longer cancelled by repeated network-flap callbacks.
-- Auto-join Wi-Fi failures now log the specific error code, making it easier to distinguish missing entitlement, background restrictions, or a wrong password.
-
-## What is new in 1.0.22
-
-- Refactored auto-reconnect into a single entry point with a generation guard so multiple reconnect sources can no longer cancel each other. Fixes the case where reconnect only happened after unlocking the phone; screen-on, screen-off, and unlock now share the same keep-alive reconnect path.
-
-## What is new in 1.0.21
-
-- Fixed CarPlay not reconnecting after the bike restarts: switching the bike off drops the dashboard PXC link (TCP10920), not the CarPlay event channel. A link failure now triggers a session restart with background keep-alive retained, so reconnection works with the screen on, off, or after unlocking. Automatic retries stop after 5 consecutive failures.
-
-## What is new in 1.0.20
-
-- Split CFMOTO and ZXMOTO into two separate options, each still adaptive in size. Each brand remembers its own reported native resolution independently. Old settings migrate to the matching brand automatically.
-
-## What is new in 1.0.19
-
-- Fixed CarPlay not reconnecting when the bike restarts while the iPhone screen is locked. With background keep-alive enabled, Wi-Fi recovery now triggers a background reconnect and restores keep-alive; keep-alive is no longer stopped while waiting to reconnect.
-
-## What is new in 1.0.18
-
-- Fixed CarPlay not reconnecting after the bike is switched off and back on. The app now immediately shows a "dashboard disconnected" state when the CarPlay event channel drops. With auto-start enabled, CarPlay reconnects when the dashboard Wi-Fi returns or when returning to the foreground; an explicit Stop by the user is respected.
-- Bounded diagnostic log growth: session logs over 2MB are trimmed to the most recent 1MB so long runs do not consume excessive storage.
-
-## What is new in 1.0.17
-
-- Added an "Auto-start on App launch" option. When enabled, opening the app starts casting automatically and reconnects to the dashboard after the bike is switched off and the app relaunches. Wi-Fi and dashboard must be configured once beforehand.
-- Added an "Auto-join dashboard Wi-Fi" option. When enabled, launch actively joins the saved dashboard Wi-Fi. This requires the Hotspot Configuration signing entitlement (a special Apple authorization) and shows a system confirmation; when unavailable, it falls back to the system's own Wi-Fi connection.
-
-## What is new in 1.0.16
-
-- Frame scaling now uses the GPU in the foreground and falls back to software rendering in the background, reducing CPU and power use at high resolutions while keeping locked-screen output stable.
-- CFMOTO output queues derive their buffer window from the negotiated bitrate and FPS (~300ms bytes / 250ms frames), reducing dropped frames and keyframe recovery at high resolutions.
-- Added `autoreleasepool` to CFMOTO, ZEEHO, Ninebot, and browser decode/input queues to lower peak memory at high bitrates.
-
-## What is new in 1.0.15
-
-- CFMOTO and ZXMOTO dashboards are now a single adaptive option. The size comes from PXC handshake, old model settings migrate automatically, and no per-model menu entries are needed.
-- The dashboard's native size is remembered after the first connection. Later launches plan CarPlay at that size, so the instrument receives a native picture instead of an upscaled one.
-- Encoding bitrate now scales with the negotiated size (3–12 Mbps), so higher-resolution dashboards are no longer capped by a fixed bitrate.
-
-## What is new in 1.0.14
-
-- Fixed false abnormal-exit reports. Entering the background now marks the foreground session as ended cleanly, so iOS background reclamation is no longer reported as a crash.
-- Returning to the foreground marks the session as active again, so crashes in the foreground still produce an abnormal-exit report.
-
-## What is new in 1.0.13
-
-- Diagnostics > Crash Report now has “Clear Crash Reports”, which removes crash reports and exported diagnostic files while keeping ordinary logs.
-- The existing “Clear Diagnostic Logs” action still clears current logs, previous session logs, and all crash reports.
-
-## What is new in 1.0.12
-
-- Fixed the memory spike in the CFMOTO/ZXMOTO dashboard output path: per-frame scaling and encoding are now wrapped in `autoreleasepool`, releasing roughly 2MB of temporary `CVPixelBuffer`/IOSurface memory per frame.
-- Added byte-based backpressure to dashboard output, browser input, and local display queues so large frames cannot pile up in GCD queues.
-- Diagnostic logs keep recording `phys_footprint` for memory validation.
-
-## What is new in 1.0.11
-
-- When Picture-in-Picture fails in the background, the app now degrades proactively: local display is disabled and browser/HLS caches are compressed, preserving output to the dashboard.
-- Lowered video cache high-water marks: GOP 24MB to 8MB, HLS 32MB to 12MB, per-client pending 16MB to 8MB, local display queue 30 frames to 15 frames.
-- Diagnostic logs now include `phys_footprint` every 30 log entries to detect steady memory growth.
-- CarPlay feedback serialization errors are logged and return an empty response instead of affecting the control connection.
-
-## What is new in 1.0.10
-
-- The Log page now loads persisted logs immediately, so it is no longer empty after a restart.
-- Added launch-time abnormal exit detection. If the previous session did not end cleanly, the app creates a report containing the pre-crash log tail.
-- Fixed “Share Full Diagnostic Log” by presenting from the active settings sheet and adding a “Copy Full Diagnostic Log” fallback.
-- The Crash Report page refreshes the latest report every time it opens.
-
-## What is new in 1.0.9
-
-- Added crash capture for `NSException` and common signals, with reports available inside the app after a crash.
-- Added persistent diagnostic logs. Runtime logs are written to disk and survive a restart.
-- Diagnostics > Crash Report can show and copy the latest crash report. The Log page can share the full diagnostic bundle or clear stored logs.
-- This build is intended to capture intermittent crashes; use the report stack and pre-crash logs for the next fix.
-
-## What is new in 1.0.8
-
-- Fixed random crashes caused by H.264 encode/decode callbacks firing after their session object was released. Callbacks are now closed and drained before invalidation completes.
-- Fixed a busy loop where a failed send could repeatedly consume the same 114 frame request, causing continuous encoder recreation.
-- Output session start/stop/frame intake are now lock-protected and negotiated video size is updated serially to remove cross-thread races.
-- Real-dashboard testing is still recommended; a successful build does not establish compatibility.
-
-## What is new in 1.0.7
-
-- Landed the ZXMOTO (Zhangxue) 500RR / 820RR / 820R profiles in local source. Public specs confirm a 5-inch TFT for 500RR and 6.2-inch TFT for 820RR / 820R with phone connection and navigation projection; local profiles remain aligned with PXC media negotiation.
-- Fixed the 150AURA session dropping after a few minutes when the dashboard paused 114 frame requests or hit transient write timeouts. The link now waits for recovery and closes only after three consecutive write timeouts.
-- GitHub Actions no longer reapplies source patches and builds directly from the patched source.
-- Real-dashboard video and background behavior still need hardware testing; a successful build does not establish compatibility.
-
-## What is new in 1.0.6
-
-- Added output profiles for ZXMOTO (Zhangxue) 500RR, 820RR and 820R. They share the CFMOTO PXC protocol: 500RR is 5-inch 800x386, 820RR / 820R are 6.2-inch 1024x515; the actual video size follows the dashboard's media negotiation.
-- Kept the relaxed 150AURA media-parameter validation for newer dashboards' fps and codec values.
-- Connection, video and background behavior of the new models still need hardware testing; a successful build does not establish compatibility.
+- Dashboard support: continued improvements for CFMOTO, ZXMOTO, ZEEHO, Ninebot, and Tailing output, including PXC size negotiation, remembering native dashboard resolution, dynamic bitrate based on the negotiated size, and separate CFMOTO/ZXMOTO options.
+- Connection and reconnection: added auto-start on launch and auto-join for dashboard Wi-Fi; improved reconnection after power-off, screen lock, and Wi-Fi recovery, with subnet checks, retry throttling, and a prominent connection status banner. An explicit Stop is never overridden by auto-reconnect.
+- Wi-Fi setup: multiple presets, automatic reading of the current Wi-Fi name (Precise Location required), automatic fill-in of a password previously saved by CarWithin, and a shortcut to system Wi-Fi settings that returns to the add-preset form. Wrong-password errors no longer repeatedly force re-entry, and Keychain background reads and hotspot cleanup are more reliable.
+- Stability: improved foreground/background rendering, encode queues, peak memory usage, and cache limits; fixed intermittent crashes caused by H.264 callbacks, frame-request handling, and cross-thread access.
+- Diagnostics: persistent logs, crash reports, and abnormal-exit detection, with options to view, copy, share, or clear diagnostic information.
+- Real-dashboard video and background behavior still require testing on the matching hardware; a successful build or simulated protocol test does not establish compatibility for every model.
 
 ## What is new in 1.0.5
 
